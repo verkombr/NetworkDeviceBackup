@@ -1,0 +1,29 @@
+[Unit]
+Description=ndb: backup de firewalls
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ndb
+Group=ndb
+EnvironmentFile=/etc/ndb/ndb.env
+WorkingDirectory=/var/lib/ndb
+ExecStart=/opt/ndb/bin/ndb servir
+Restart=always
+RestartSec=5
+TimeoutStopSec=90
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/ndb /etc/ndb
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target

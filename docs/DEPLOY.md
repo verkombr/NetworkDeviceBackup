@@ -3,9 +3,9 @@
 ## Produção atual (referência)
 | Item | Valor |
 |---|---|
-| Servidor | host `firewallbkp` (rede interna 172.16.99.0/24) |
+| Servidor | `<servidor>` (rede interna `<sub-rede>`) |
 | Diretório | `/opt/fortibackup` |
-| App | `http://<firewallbkp>:5000/` |
+| App | `http://<servidor>:5000/` |
 | Serviço | `fortibackup.service` (systemd, `Restart=always`, roda como **root**) |
 | Base | ~208 firewalls / ~100 grupos / dezenas de proxies |
 | Reposição de dados | **NENHUMA** — `firewalls.db` e `backups/` não estão neste repo |
@@ -77,9 +77,9 @@
 - **Histórico/diff local:**
   ```bash
   cd /opt/fortibackup/backups
-  git log --oneline -- 'ACIPP_192.168.59.1.conf' | head
-  git show <sha>:'ACIPP_192.168.59.1.conf' | less
-  git diff <sha1> <sha2> -- 'ACIPP_192.168.59.1.conf'
+  git log --oneline -- 'FW-EXEMPLO_192.0.2.1.conf' | head
+  git show <sha>:'FW-EXEMPLO_192.0.2.1.conf' | less
+  git diff <sha1> <sha2> -- 'FW-EXEMPLO_192.0.2.1.conf'
   ```
 - **Higiene do repo (feito na v2):** com o tempo o `.git` cresce muito;
   `git gc` reduz drasticamente (experiência BETA: `.git` de 4,3 GB → 700 MB e

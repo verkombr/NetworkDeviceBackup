@@ -1,0 +1,20 @@
+{{define "corpo"}}{{$f := .D.F}}
+<p class="volta"><a href="/">Firewalls</a>{{if $f.ID}} / <a href="/firewalls/{{$f.ID}}">{{$f.Nome}}</a>{{end}}</p>
+<h1>{{if $f.ID}}Editar firewall{{else}}Novo firewall{{end}}</h1>
+<form class="ficha-form" method="post" action="/firewalls/{{if $f.ID}}{{$f.ID}}/editar{{else}}novo{{end}}">
+  <label>Nome <input name="nome" value="{{$f.Nome}}" required maxlength="100"></label>
+  <div class="dupla"><label>IP ou nome de host <input class="mono" name="host" value="{{$f.Host}}" required></label>
+  <label class="curto">Porta SSH <input name="porta" type="number" min="1" max="65535" value="{{$f.Porta}}" required></label></div>
+  <label>Grupo <select name="grupo">{{range .D.G}}<option value="{{.ID}}" {{if eq .ID $f.GrupoID}}selected{{end}}>{{.Nome}}</option>{{end}}</select></label>
+  <label>Acesso <select name="proxy"><option value="0">Direto, sem proxy</option>{{range .D.P}}<option value="{{.ID}}" {{if eq .ID $f.ProxyID}}selected{{end}}>via {{.Nome}}</option>{{end}}</select></label>
+  <fieldset><legend>Credencial</legend>
+    <label class="opcao"><input type="radio" name="credencial" value="padrao" {{if not $f.Usuario}}checked{{end}}> Padrão, definida em Ajustes</label>
+    <label class="opcao"><input type="radio" name="credencial" value="propria" {{if $f.Usuario}}checked{{end}}> Própria deste firewall</label>
+    <div class="dupla" id="propria"><label>Usuário <input name="usuario" value="{{$f.Usuario}}" autocomplete="off"></label>
+    <label>Senha <input name="senha" type="password" autocomplete="new-password" {{if $f.Senha}}placeholder="Em branco mantém a atual"{{end}}></label></div>
+  </fieldset>
+  <label class="opcao"><input type="checkbox" name="ativo" value="1" {{if $f.Ativo}}checked{{end}}> Incluir no backup diário</label>
+  <div class="acoes"><button class="forte">Salvar</button><a class="botao" href="/{{if $f.ID}}firewalls/{{$f.ID}}{{end}}">Cancelar</a></div>
+</form>
+{{if $f.ID}}<details class="perigo"><summary>Excluir este firewall</summary><form method="post" action="/firewalls/{{$f.ID}}/excluir"><p>O cadastro e todas as versões guardadas serão apagados, sem volta. Para só parar os backups, desmarque “Incluir no backup diário”.</p><label>Digite <strong>{{$f.Nome}}</strong> para confirmar <input name="confirma" autocomplete="off" required></label><button class="ruim">Excluir firewall e histórico</button></form></details>{{end}}
+{{end}}

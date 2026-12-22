@@ -1,0 +1,8 @@
+{{define "corpo"}}
+<h1>Grupos</h1>
+<form class="busca" method="post" action="/grupos"><label class="campo-busca"><span class="oculto">Nome do novo grupo</span><input name="nome" placeholder="Nome do novo grupo" required maxlength="100"></label><button class="forte">Criar grupo</button></form>
+<div class="rola"><table class="lista"><thead><tr><th>Nome</th><th>Firewalls</th><th><span class="oculto">Ações</span></th></tr></thead><tbody>
+{{range .D}}<tr><td><form class="em-linha" method="post" action="/grupos"><input type="hidden" name="id" value="{{.ID}}"><input name="nome" value="{{.Nome}}" aria-label="Nome do grupo {{.Nome}}" required maxlength="100"><button class="mini">Renomear</button></form></td><td>{{.N}}</td>
+<td>{{if ne .ID 1}}<form method="post" action="/grupos/{{.ID}}/excluir" data-confirma="Excluir o grupo {{.Nome}}? Os firewalls dele vão para o grupo padrão."><button class="mini">Excluir</button></form>{{end}}</td></tr>{{end}}
+</tbody></table></div>
+{{end}}

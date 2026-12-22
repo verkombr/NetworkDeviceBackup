@@ -1,0 +1,44 @@
+{{define "corpo"}}{{$adm := .U.Admin}}{{$f := .D.F}}{{$p := .D.P}}
+<p class="volta"><a href="/">Firewalls</a> / {{$f.Grupo}}</p>
+<div class="cabeca">
+  <h1>{{$f.Nome}} {{if .D.Agora}}{{template "situacao" .D.Agora}}{{else}}{{template "situacao" (situacao $f)}}{{end}}</h1>
+  {{if $adm}}<div class="acoes">
+    <a class="botao" href="/firewalls/{{$f.ID}}/editar">Editar</a>
+    {{if .D.V}}<a class="botao" href="/firewalls/{{$f.ID}}/versoes/ultimo/baixar">Baixar mais recente</a>{{end}}
+    <form method="post" action="/firewalls/{{$f.ID}}/backup"><button class="forte" {{if .D.Agora}}disabled{{end}}>Fazer backup</button></form>
+  </div>{{end}}
+</div>
+<div id="acompanha" data-id="{{$f.ID}}" {{if .D.Agora}}data-ativo{{end}}></div>
+{{if and $f.Mensagem (or (eq $f.Status "falha") (eq $f.Status "alerta") (eq $f.Status ""))}}<p class="aviso {{if eq $f.Status "falha"}}erro{{else}}atencao{{end}}">{{maiuscula $f.Mensagem}}</p>{{end}}
+{{if and $adm $f.ChaveNova}}<form class="chave" method="post" action="/firewalls/{{$f.ID}}/chave"><p>Chave nova apresentada pelo firewall:<br><code>{{$f.ChaveNova}}</code></p><p>Aceite só se o equipamento foi trocado, restaurado ou mudou de unidade no cluster.</p><input type="hidden" name="chave" value="{{$f.ChaveNova}}"><button>Aceitar chave nova</button></form>{{end}}
+{{if and $adm $p.ChaveNova}}<p class="aviso atencao">A chave do proxy {{$p.Nome}} mudou. <a href="/proxies">Conferir em Proxies</a></p>{{end}}
+<dl class="ficha">
+  <div><dt>Endereço</dt><dd class="mono">{{$f.Host}}:{{$f.Porta}}</dd></div>
+  <div><dt>Acesso</dt><dd>{{if $f.Proxy}}via {{$f.Proxy}}{{else}}direto{{end}}</dd></div>
+  <div><dt>Modelo</dt><dd>{{or $f.Modelo "a descobrir"}}</dd></div>
+  <div><dt>FortiOS</dt><dd>{{or $f.Versao "a descobrir"}}</dd></div>
+  <div><dt>Serial</dt><dd class="mono">{{or $f.Serial "a descobrir"}}</dd></div>
+  <div><dt>Último backup bom</dt><dd>{{data $f.OkEm}}</dd></div>
+</dl>
+<h2>Versões {{if .D.V}}<span class="conta-n">{{len .D.V}}</span>{{end}}</h2>
+{{if .D.V}}
+<form method="get" action="/firewalls/{{$f.ID}}/comparar">
+<div class="rola"><table class="lista versoes">
+<thead><tr><th>De</th><th>Até</th><th>Data</th><th>Linhas</th><th>Tamanho</th><th>Origem</th><th><span class="oculto">Ações</span></th></tr></thead>
+<tbody>{{range $i, $v := .D.V}}<tr>
+  <td><input type="radio" name="de" value="{{$v.ID}}" aria-label="Comparar de {{data $v.Quando}}" {{if eq $i 1}}checked{{end}}></td>
+  <td><input type="radio" name="ate" value="{{$v.ID}}" aria-label="Comparar até {{data $v.Quando}}" {{if eq $i 0}}checked{{end}}></td>
+  <td>{{data $v.Quando}}</td>
+  <td class="mono"><span class="tmais">+{{$v.Mais}}</span> <span class="tmenos">−{{$v.Menos}}</span></td>
+  <td>{{kb $v.Tamanho}}</td><td>{{$v.Origem}}</td>
+  <td class="links"><a href="/firewalls/{{$f.ID}}/versoes/{{$v.ID}}">Ver</a>{{if $adm}} <a href="/firewalls/{{$f.ID}}/versoes/{{$v.ID}}/baixar">Baixar</a>{{end}}</td>
+</tr>{{end}}</tbody></table></div>
+{{if gt (len .D.V) 1}}<button class="forte">Comparar versões marcadas</button>{{end}}
+</form>
+<p class="nota">Só há versão nova quando a configuração muda. Troca apenas de senha ou chave não aparece aqui, porque o FortiGate cifra as senhas de novo a cada leitura; o arquivo mais recente sempre traz as atuais.</p>
+{{else}}<p>A primeira versão aparece depois do primeiro backup.</p>{{end}}
+{{if .D.E}}<h2>Execuções recentes</h2>
+<div class="rola"><table class="lista"><thead><tr><th>Início</th><th>Resultado</th><th>Duração</th><th>Origem</th></tr></thead><tbody>
+{{range .D.E}}<tr><td>{{data .Quando}}</td><td><span class="ponto {{.Status}}"></span>{{maiuscula .Mensagem}}</td><td>{{dur .Duracao}}</td><td>{{.Origem}}</td></tr>{{end}}
+</tbody></table></div>{{end}}
+{{end}}

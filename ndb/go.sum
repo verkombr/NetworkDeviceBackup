@@ -1,0 +1,8 @@
+github.com/golang/crypto v0.62.0 h1:cHKVk2XYucFdvGj8H5n9SxFugirZOEca5r4ns3qbbvA=
+github.com/golang/crypto v0.62.0/go.mod h1:qywgRrkk8CUzHAezvsBJWGQjrBXHTAgebh8POubonFg=
+github.com/golang/sys v0.51.0 h1:mLYelC5plhzZ2w5YXqjL6Ap1ZbMEOlvBUZby+/N2uwA=
+github.com/golang/sys v0.51.0/go.mod h1:hNLxWAXmnKAxqDtdwIYC4bM9oQPEecfsnNMuSxOs3og=
+github.com/golang/term v0.49.0 h1:Fe2SDSZmXPhs1KLq+Zm532oKpIz1uA7DZcncIn2Ihp4=
+github.com/golang/term v0.49.0/go.mod h1:98Ti7e/jKtf56IfbLHjzwo63eyvRZGwnEtVJcqzstEM=
+github.com/mattn/go-sqlite3 v1.14.55 h1:U2ipyCnQu8LPVzG8ukhA10DbSje3G/Dr9NOV4oGd31g=
+github.com/mattn/go-sqlite3 v1.14.55/go.mod h1:6JTjA44L93a0QCyJef5YvlPoKXntQPjzWv5gtm9sB6w=

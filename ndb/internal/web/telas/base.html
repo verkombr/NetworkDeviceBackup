@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{.Titulo}} | ndb</title>
+<link rel="icon" href="/static/icone.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/estilo.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+{{if .U.ID}}
+<header class="topo">
+  <a class="marca" href="/"><img src="/static/icone.svg" alt="" width="26" height="26">ndb</a>
+  <nav aria-label="Principal">
+    <a href="/" {{if eq .Secao "painel"}}aria-current="page"{{end}}>Firewalls</a>
+    <a href="/buscar" {{if eq .Secao "buscar"}}aria-current="page"{{end}}>Buscar</a>
+    {{if .U.Admin}}
+    <a href="/proxies" {{if eq .Secao "proxies"}}aria-current="page"{{end}}>Proxies</a>
+    <a href="/grupos" {{if eq .Secao "grupos"}}aria-current="page"{{end}}>Grupos</a>
+    <a href="/ajustes" {{if eq .Secao "ajustes"}}aria-current="page"{{end}}>Ajustes</a>
+    {{end}}
+  </nav>
+  <form method="post" action="/sair" class="conta"><span>{{.U.Nome}}</span><button class="simples">Sair</button></form>
+</header>
+{{end}}
+<main{{if not .U.ID}} class="fora"{{end}}>
+{{if .Aviso}}<p class="aviso" role="status">{{.Aviso}}</p>{{end}}
+{{if .Erro}}<p class="aviso erro" role="alert">{{.Erro}}</p>{{end}}
+{{template "corpo" .}}
+</main>
+</body>
+</html>
+{{define "situacao"}}<span class="sit {{.}}">{{rotulo .}}</span>{{end}}

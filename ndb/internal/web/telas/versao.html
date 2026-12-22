@@ -1,0 +1,6 @@
+{{define "corpo"}}{{$f := .D.F}}
+<p class="volta"><a href="/">Firewalls</a> / <a href="/firewalls/{{$f.ID}}">{{$f.Nome}}</a></p>
+<div class="cabeca"><h1>Configuração de {{$f.Nome}}</h1>{{if .U.Admin}}<div class="acoes"><a class="botao forte" href="/firewalls/{{$f.ID}}/versoes/{{.D.V}}/baixar">Baixar completa</a></div>{{end}}</div>
+<p class="nota">Senhas e chaves aparecem ocultas nesta tela.</p>
+<pre class="config" tabindex="0">{{.D.T}}</pre>
+{{end}}

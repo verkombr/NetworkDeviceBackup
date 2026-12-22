@@ -1,0 +1,14 @@
+{{define "corpo"}}{{$p := .D}}
+<p class="volta"><a href="/proxies">Proxies</a></p>
+<h1>{{if $p.ID}}Editar proxy{{else}}Novo proxy{{end}}</h1>
+<form class="ficha-form" method="post" action="/proxies/{{if $p.ID}}{{$p.ID}}/editar{{else}}novo{{end}}">
+  <label>Nome <input name="nome" value="{{$p.Nome}}" required maxlength="100"></label>
+  <div class="dupla"><label>IP ou nome de host <input class="mono" name="host" value="{{$p.Host}}" required></label>
+  <label class="curto">Porta SSH <input name="porta" type="number" min="1" max="65535" value="{{$p.Porta}}" required></label></div>
+  <div class="dupla"><label>Usuário <input name="usuario" value="{{$p.Usuario}}" autocomplete="off" required></label>
+  <label>Senha <input name="senha" type="password" autocomplete="new-password" {{if $p.Senha}}placeholder="Em branco mantém a atual"{{else}}required{{end}}></label></div>
+  <label class="curto">Backups ao mesmo tempo <input name="simultaneos" type="number" min="1" max="10" value="{{$p.Simultaneos}}" required></label>
+  <div class="acoes"><button class="forte">Salvar</button><a class="botao" href="/proxies">Cancelar</a></div>
+</form>
+{{if $p.ID}}<details class="perigo"><summary>Excluir este proxy</summary><form method="post" action="/proxies/{{$p.ID}}/excluir"><p>{{if $p.Firewalls}}{{$p.Firewalls}} firewalls usam este proxy. Mude o acesso deles antes.{{else}}Nenhum firewall usa este proxy.{{end}}</p><button class="ruim" {{if $p.Firewalls}}disabled{{end}}>Excluir proxy</button></form></details>{{end}}
+{{end}}

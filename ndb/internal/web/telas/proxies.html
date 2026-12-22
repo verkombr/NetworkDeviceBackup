@@ -1,0 +1,6 @@
+{{define "corpo"}}
+<div class="cabeca"><h1>Proxies</h1><div class="acoes"><a class="botao forte" href="/proxies/novo">Novo proxy</a></div></div>
+{{if .D}}<div class="rola"><table class="lista"><thead><tr><th>Proxy</th><th>Endereço</th><th>Usuário</th><th>Firewalls</th><th>Ao mesmo tempo</th><th><span class="oculto">Ações</span></th></tr></thead><tbody>
+{{range .D}}<tr><td><strong>{{.Nome}}</strong>{{if .ChaveNova}}<form class="chave" method="post" action="/proxies/{{.ID}}/chave"><p>A chave SSH mudou:<br><code>{{.ChaveNova}}</code></p><p>Aceite só se o servidor foi trocado ou reinstalado.</p><input type="hidden" name="chave" value="{{.ChaveNova}}"><button>Aceitar chave nova</button></form>{{end}}</td><td class="mono">{{.Host}}:{{.Porta}}</td><td>{{.Usuario}}</td><td>{{.Firewalls}}</td><td>{{.Simultaneos}}</td><td class="links"><a href="/proxies/{{.ID}}/editar">Editar</a></td></tr>{{end}}
+</tbody></table></div>{{else}}<p>Proxies são os servidores por onde o ndb alcança a rede dos clientes. Cadastre o primeiro para usar acesso indireto.</p>{{end}}
+{{end}}

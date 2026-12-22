@@ -1,0 +1,8 @@
+{{define "corpo"}}{{$f := .D.F}}
+<p class="volta"><a href="/">Firewalls</a> / <a href="/firewalls/{{$f.ID}}">{{$f.Nome}}</a></p>
+<h1>O que mudou em {{$f.Nome}}</h1>
+<p>De {{data .D.A.Quando}} até {{data .D.B.Quando}}: <span class="tmais">+{{.D.Mais}}</span> <span class="tmenos">−{{.D.Menos}}</span> linhas</p>
+{{if .D.L}}<div class="config dif" tabindex="0">{{range .D.L}}<span class="{{.Classe}}">{{.Texto}}</span>{{end}}</div>
+{{if .D.Cortado}}<p class="nota">A comparação foi cortada em 20.000 linhas.</p>{{end}}
+{{else}}<p>Não há diferença entre as duas versões.</p>{{end}}
+{{end}}

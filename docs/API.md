@@ -26,7 +26,7 @@ Base: `http://<host>:5000`.
 ## Exemplo — `/info`
 ```json
 [
-  {"host": "ACIPP", "group": "ACIPP", "ip": "192.168.59.1",
+  {"host": "FW-EXEMPLO", "group": "CLIENTE-EXEMPLO", "ip": "192.0.2.1",
    "status": "Success", "last_update": "2026-12-22 06:05:45",
    "message": "Backup updated"}
 ]

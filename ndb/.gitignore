@@ -1,0 +1,7 @@
+/ndb
+/dados/
+*.db
+*.db-*
+*.env
+chave
+*.key

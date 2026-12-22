@@ -21,6 +21,11 @@ o status, o histórico de versões e o download de qualquer versão anterior.
 > teste, **nunca** incluir credenciais ou endereços reais — mantenha
 > placeholders, como em `.dev/teste_manual_v2.py`.
 
+## Versão nova: ndb
+
+A pasta [`ndb/`](ndb/README.md) traz o sucessor desta v1, reescrito em Go, que roda
+ao lado dela na porta 5050. O restante deste arquivo descreve a v1 (`app.py`, porta 5000).
+
 ## Recursos
 
 - Cadastro de **firewalls**, **grupos** e **proxies** (jump hosts SSH);

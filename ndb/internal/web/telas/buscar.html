@@ -1,0 +1,8 @@
+{{define "corpo"}}{{with .D}}
+<h1>Buscar nas configurações</h1>
+<form class="busca" method="get" action="/buscar"><label class="campo-busca"><span class="oculto">Texto</span><input type="search" name="q" value="{{.Q}}" placeholder="IP, objeto, política, VPN, usuário..." required minlength="3" autofocus></label><button class="forte">Buscar</button></form>
+{{if .Total}}<p>{{if .R}}Encontrado em {{len .R}} de {{.Total}} firewalls, na configuração mais recente.{{else}}Nenhum dos {{.Total}} firewalls contém “{{.Q}}”.{{end}}{{if .SemLer}} <strong>{{.SemLer}} não puderam ser lidos.</strong>{{end}}</p>{{end}}
+{{range .R}}<section class="achado"><h2><a href="/firewalls/{{.F.ID}}">{{.F.Nome}}</a> <small>{{.F.Grupo}}</small></h2>
+<div class="rola"><table class="ocorrencias">{{range .Linhas}}<tr><td class="num">{{.N}}</td><td><code>{{.Trecho}}</code><small>{{.Caminho}}</small></td></tr>{{end}}</table></div>
+{{if .Resto}}<p class="nota">E mais {{.Resto}} linhas neste firewall.</p>{{end}}</section>{{end}}
+{{end}}{{end}}

@@ -1,0 +1,17 @@
+{{define "corpo"}}
+<div class="login">
+  <img src="/static/icone.svg" alt="" width="56" height="56">
+  <h1>Backup de firewalls</h1>
+  {{if .D}}
+  <p>Ainda não há usuários. No servidor, crie o primeiro com:</p>
+  <pre class="cmd">sudo ndb usuario noc</pre>
+  <p><a href="/entrar">Já criei, continuar</a></p>
+  {{else}}
+  <form method="post" action="/entrar">
+    <label>Usuário <input name="usuario" autocomplete="username" required autofocus></label>
+    <label>Senha <input name="senha" type="password" autocomplete="current-password" required></label>
+    <button class="forte">Entrar</button>
+  </form>
+  {{end}}
+</div>
+{{end}}

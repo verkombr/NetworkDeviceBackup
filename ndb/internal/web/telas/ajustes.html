@@ -1,0 +1,32 @@
+{{define "corpo"}}{{$c := .D.C}}{{$eu := .U.ID}}
+<h1>Ajustes</h1>
+<div class="colunas">
+<section><h2>Rotina de backup</h2>
+<form class="ficha-form" method="post" action="/ajustes/agenda">
+  <label class="opcao"><input type="checkbox" name="ativa" value="1" {{if $c.AgendaAtiva}}checked{{end}}> Fazer backup de todos, todo dia</label>
+  <div class="dupla"><label class="curto">Horário <input name="hora" type="time" value="{{$c.AgendaHora}}" required></label>
+  <label class="curto">Ao mesmo tempo <input name="simultaneos" type="number" min="1" max="50" value="{{$c.Simultaneos}}" required></label></div>
+  <label class="opcao"><input type="checkbox" name="console" value="1" {{if $c.AjustarConsole}}checked{{end}}> Desligar a paginação do FortiGate durante o download</label>
+  <p class="nota">É mais rápido, muda “config system console” e desfaz no fim. Sem isso o ndb só lê, página por página. Enquanto a v1 estiver ativa, use um horário longe do dela.</p>
+  <button class="forte">Salvar rotina</button>
+</form></section>
+<section><h2>Credencial padrão dos FortiGates</h2>
+<form class="ficha-form" method="post" action="/ajustes/credencial">
+  <label>Usuário <input name="usuario" value="{{$c.Usuario}}" autocomplete="off" required></label>
+  <label>Senha <input name="senha" type="password" autocomplete="new-password" {{if $c.Senha}}placeholder="Em branco mantém a atual"{{else}}required{{end}}></label>
+  <button class="forte">Salvar credencial</button>
+</form></section>
+<section><h2>Usuários</h2>
+<table class="lista"><tbody>{{range .D.Us}}<tr><td>{{.Nome}}</td><td>{{if eq .Papel "admin"}}Administrador{{else}}Só leitura{{end}}</td><td>{{if ne .ID $eu}}<form method="post" action="/ajustes/usuarios/{{.ID}}/excluir" data-confirma="Excluir o usuário {{.Nome}}?"><button class="mini">Excluir</button></form>{{else}}você{{end}}</td></tr>{{end}}</tbody></table>
+<h3>Criar usuário ou trocar senha</h3>
+<form class="ficha-form" method="post" action="/ajustes/usuarios">
+  <label>Nome <input name="nome" autocomplete="off" required maxlength="60"></label>
+  <label>Senha <input name="senha" type="password" autocomplete="new-password" required minlength="10" maxlength="72"></label>
+  <label>Perfil <select name="papel"><option value="leitura">Só leitura, com senhas ocultas</option><option value="admin">Administrador</option></select></label>
+  <button class="forte">Salvar usuário</button>
+</form></section>
+<section><h2>Registro de ações</h2>
+<div class="rola"><table class="lista"><tbody>{{range .D.Reg}}<tr><td>{{data .Quando}}</td><td>{{.Usuario}}</td><td>{{.Acao}}</td></tr>{{else}}<tr><td>Nada registrado ainda.</td></tr>{{end}}</tbody></table></div></section>
+</div>
+<p class="nota">Versão {{.Versao}}</p>
+{{end}}
