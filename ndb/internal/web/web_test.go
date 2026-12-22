@@ -75,7 +75,7 @@ func pegar(t *testing.T, c *http.Client, u string) (int, string) {
 var telasLeitura = []string{"/", "/estado", "/buscar?q=hostname", "/firewalls/1", "/firewalls/1/versoes/1", "/firewalls/1/versoes/ultimo", "/firewalls/1/comparar?de=1&ate=2"}
 var telasAdmin = []string{"/firewalls/1/versoes/1/baixar", "/firewalls/1/versoes/ultimo/baixar", "/firewalls/novo", "/firewalls/1/editar", "/proxies", "/proxies/novo", "/proxies/1/editar", "/grupos", "/ajustes"}
 var acoes = []string{"/firewalls/novo", "/firewalls/1/editar", "/firewalls/1/excluir", "/firewalls/1/backup", "/firewalls/1/chave", "/backup-todos",
-	"/proxies/novo", "/proxies/1/editar", "/proxies/1/excluir", "/proxies/1/chave", "/grupos", "/grupos/2/excluir", "/ajustes/credencial", "/ajustes/agenda", "/ajustes/usuarios", "/ajustes/usuarios/1/excluir"}
+	"/proxies/novo", "/proxies/1/editar", "/proxies/1/excluir", "/proxies/1/chave", "/grupos", "/grupos/2/excluir", "/ajustes/credencial", "/ajustes/agenda", "/ajustes/alertas", "/ajustes/usuarios", "/ajustes/usuarios/1/excluir"}
 
 func TestAcesso(t *testing.T) {
 	s, _ := montar(t)
@@ -196,6 +196,25 @@ func TestFormularios(t *testing.T) {
 	}
 	if n := post("/ajustes/usuarios/1/excluir", nil); n != 422 {
 		t.Error("excluiu a si mesmo", n)
+	}
+	al := url.Values{"modo": {"sempre"}, "url": {"http://127.0.0.1:1/x"}, "destinos": {"(11) 90000-0000\n551133334444"}}
+	if n := post("/ajustes/alertas", al); n != 422 {
+		t.Error("ligou aviso sem chave", n)
+	}
+	al.Set("chave", "SEGREDO-EVO")
+	if n := post("/ajustes/alertas", al); n != 303 {
+		t.Error("avisos", n)
+	}
+	if k, _ := b.Config(); strings.Join(k.AlertaDestinos, " ") != "5511900000000 551133334444" {
+		t.Error("números", k.AlertaDestinos)
+	}
+	if _, x := pegar(t, c, s.URL+"/ajustes"); strings.Contains(x, "SEGREDO-EVO") {
+		t.Error("a chave aparece na tela")
+	}
+	al.Del("chave")
+	al.Set("url", "http://outro.exemplo/x")
+	if n := post("/ajustes/alertas", al); n != 422 {
+		t.Error("mandaria a chave guardada a outro endereço", n)
 	}
 	hora := time.Now().Format("15:04")
 	post("/ajustes/agenda", url.Values{"hora": {hora}, "simultaneos": {"5"}, "ativa": {"1"}})

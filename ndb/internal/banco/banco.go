@@ -253,6 +253,12 @@ type Config struct {
 	Simultaneos    int
 	AjustarConsole bool
 	UltimaAgenda   string
+
+	AlertaModo     string // "" desligado, "problemas" ou "sempre"
+	AlertaURL      string
+	AlertaChave    string // cifrada
+	AlertaDestinos []string
+	AlertaUltimo   string
 }
 
 func (b *Banco) Config() (Config, error) {
@@ -282,6 +288,16 @@ func (b *Banco) Config() (Config, error) {
 			c.AjustarConsole = v == "1"
 		case "ultima_agenda":
 			c.UltimaAgenda = v
+		case "alerta_modo":
+			c.AlertaModo = v
+		case "alerta_url":
+			c.AlertaURL = v
+		case "alerta_chave":
+			c.AlertaChave = v
+		case "alerta_destinos":
+			c.AlertaDestinos = lista(v)
+		case "alerta_ultimo":
+			c.AlertaUltimo = v
 		}
 	}
 	return c, q.Err()

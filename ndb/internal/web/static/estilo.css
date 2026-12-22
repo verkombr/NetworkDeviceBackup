@@ -39,7 +39,7 @@ button:hover,.botao:hover{background:var(--faixa);color:var(--tinta)}
 .mini{padding:.25rem .65rem;font-size:.9rem;border-color:var(--linha)}
 .simples{border:0;padding:.3rem .4rem;color:var(--fibra);text-decoration:underline;text-underline-offset:.18em}
 button:disabled{opacity:.5;cursor:default}
-input,select{font:inherit;color:inherit;background:var(--papel);border:1px solid var(--fraca);border-radius:4px;padding:.5rem .65rem;width:100%;min-width:0}
+input,select,textarea{font:inherit;color:inherit;background:var(--papel);border:1px solid var(--fraca);border-radius:4px;padding:.5rem .65rem;width:100%;min-width:0}
 input[type=radio],input[type=checkbox]{width:1.1rem;height:1.1rem;margin:0;flex:none;accent-color:var(--fibra)}
 input.mono{font-family:HiperMono,monospace}
 .cabeca{display:flex;justify-content:space-between;align-items:center;gap:1rem 2rem;flex-wrap:wrap}

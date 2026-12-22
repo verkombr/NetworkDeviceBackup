@@ -71,17 +71,23 @@ func (m *Motor) Enfileirar(id int64, origem string) bool {
 }
 
 func (m *Motor) EnfileirarTodos(origem string) (int, error) {
+	n, _, err := m.enfileirarAtivos(origem)
+	return n, err
+}
+
+// enfileirarAtivos devolve quantos entraram na fila agora e todos os que estão ativos.
+func (m *Motor) enfileirarAtivos(origem string) (n int, ids []int64, err error) {
 	l, err := m.B.Firewalls(`WHERE f.ativo=1`)
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
-	n := 0
 	for _, f := range l {
 		if m.Enfileirar(f.ID, origem) {
 			n++
 		}
+		ids = append(ids, f.ID)
 	}
-	return n, nil
+	return n, ids, nil
 }
 
 // Encerrar descarta a fila e espera os backups em andamento, até o prazo.
@@ -318,8 +324,14 @@ func (m *Motor) verificarAgenda(agora time.Time) bool {
 		slog.Error("agenda", "erro", err)
 		return false
 	}
-	n, err := m.EnfileirarTodos("agendado")
+	n, ids, err := m.enfileirarAtivos("agendado")
 	slog.Info("backup diário iniciado", "firewalls", n, "erro", err)
+	m.mu.Lock()
+	if !m.fechado && len(ids) > 0 {
+		m.wg.Add(1)
+		go m.resumirRotina(ids, time.Now())
+	}
+	m.mu.Unlock()
 	m.B.Exec(`DELETE FROM execucoes WHERE quando<?`, agora.AddDate(0, 0, -180).Unix())
 	m.B.Exec(`DELETE FROM sessoes WHERE expira<?`, agora.Unix())
 	return true

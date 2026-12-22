@@ -7,7 +7,7 @@ Situação em 22/12/2026. Os itens de cada parte estão na ordem sugerida.
 - [ ] Validar em 3 firewalls: um direto, um por proxy e um com VDOM
 - [ ] Fazer backup de todos e tratar as falhas
 - [ ] Ligar a rotina diária e rodar 7 dias em paralelo com a v1
-- [ ] Alerta de falha por WhatsApp
+- [x] Alerta de falha por WhatsApp (falta configurar em Ajustes)
 - [ ] Cópia automática do histórico para outro servidor
 - [ ] Teste de restauração em um FortiGate de laboratório
 - [ ] Desligar a v1

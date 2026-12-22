@@ -100,7 +100,7 @@ func executar(cmd string, args []string) error {
 	}
 	// Com senhas já gravadas, uma chave nova não serviria: melhor parar e avisar.
 	var senhas int
-	if err := b.QueryRow(`SELECT (SELECT count(*) FROM proxies)+(SELECT count(*) FROM firewalls WHERE senha<>'')+(SELECT count(*) FROM config WHERE chave='senha')`).Scan(&senhas); err != nil {
+	if err := b.QueryRow(`SELECT (SELECT count(*) FROM proxies)+(SELECT count(*) FROM firewalls WHERE senha<>'')+(SELECT count(*) FROM config WHERE chave IN('senha','alerta_chave') AND valor<>'')`).Scan(&senhas); err != nil {
 		return err
 	}
 	c, err := cofre.Abrir(env("NDB_CHAVE", filepath.Join(dados, "chave")), senhas == 0)

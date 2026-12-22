@@ -139,6 +139,7 @@ func (s *Servidor) Manipulador() (http.Handler, error) {
 	adm("GET /ajustes", s.ajustes)
 	adm("POST /ajustes/credencial", s.salvarCredencial)
 	adm("POST /ajustes/agenda", s.salvarAgenda)
+	adm("POST /ajustes/alertas", s.salvarAlertas)
 	adm("POST /ajustes/usuarios", s.salvarUsuario)
 	adm("POST /ajustes/usuarios/{id}/excluir", s.excluirUsuario)
 
@@ -337,6 +338,7 @@ func atrasado(f banco.Firewall) bool {
 
 var funcoes = template.FuncMap{
 	"atrasou": atrasado,
+	"linhas":  func(l []string) string { return strings.Join(l, "\n") },
 	"maiuscula": func(s string) string {
 		r := []rune(s)
 		if len(r) > 0 {

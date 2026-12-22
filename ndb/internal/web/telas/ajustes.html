@@ -16,6 +16,18 @@
   <label>Senha <input name="senha" type="password" autocomplete="new-password" {{if $c.Senha}}placeholder="Em branco mantém a atual"{{else}}required{{end}}></label>
   <button class="forte">Salvar credencial</button>
 </form></section>
+<section><h2>Avisos por WhatsApp</h2>
+<form class="ficha-form" method="post" action="/ajustes/alertas">
+  <label>Depois da rotina diária <select name="modo">
+    <option value="">Não avisar</option>
+    <option value="problemas" {{if eq $c.AlertaModo "problemas"}}selected{{end}}>Avisar só se houver problema</option>
+    <option value="sempre" {{if eq $c.AlertaModo "sempre"}}selected{{end}}>Mandar o resumo sempre</option></select></label>
+  <label>Endereço de envio da Evolution <input class="mono" name="url" type="url" value="{{$c.AlertaURL}}" placeholder="http://servidor:8080/send/text"></label>
+  <label>Chave da instância <input name="chave" type="password" autocomplete="new-password" {{if $c.AlertaChave}}placeholder="Em branco mantém a atual"{{end}}></label>
+  <label>Números, um por linha <textarea name="destinos" rows="3" placeholder="11 90000-0000">{{linhas $c.AlertaDestinos}}</textarea></label>
+  {{if $c.AlertaUltimo}}<p class="nota">{{$c.AlertaUltimo}}</p>{{end}}
+  <div class="acoes"><button class="forte">Salvar avisos</button><button name="testar" value="1">Salvar e testar</button></div>
+</form></section>
 <section><h2>Usuários</h2>
 <table class="lista"><tbody>{{range .D.Us}}<tr><td>{{.Nome}}</td><td>{{if eq .Papel "admin"}}Administrador{{else}}Só leitura{{end}}</td><td>{{if ne .ID $eu}}<form method="post" action="/ajustes/usuarios/{{.ID}}/excluir" data-confirma="Excluir o usuário {{.Nome}}?"><button class="mini">Excluir</button></form>{{else}}você{{end}}</td></tr>{{end}}</tbody></table>
 <h3>Criar usuário ou trocar senha</h3>

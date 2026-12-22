@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -29,7 +31,7 @@ func (s *Servidor) fw(r *http.Request) (banco.Firewall, error) {
 }
 
 var avisos = map[string]string{
-	"salvo": "Alterações salvas.", "excluido": "Excluído.", "fila": "Backup iniciado.", "jafila": "Este firewall já está na fila.",
+	"teste": "Mensagem de teste enviada.", "salvo": "Alterações salvas.", "excluido": "Excluído.", "fila": "Backup iniciado.", "jafila": "Este firewall já está na fila.",
 	"todos": "Backup de todos iniciado.", "chave": "Chave aceita. Backup iniciado.", "chavep": "Chave do proxy aceita.",
 }
 
@@ -827,6 +829,79 @@ func (s *Servidor) salvarAgenda(w http.ResponseWriter, r *http.Request, u usuari
 		return err
 	}
 	s.M.B.Auditar(u.Nome, "Alterou a rotina de backup")
+	return ir(w, r, "/ajustes?ok=salvo")
+}
+
+var reNumero = regexp.MustCompile(`^[0-9]{12,15}$|^[0-9-]{10,40}@g\.us$`)
+
+// numeros aceita um por linha ou separados por vírgula; completa o 55 quando falta.
+func numeros(t string) (r []string, erro string) {
+	for _, x := range strings.FieldsFunc(t, func(c rune) bool { return c == '\n' || c == ',' || c == ';' }) {
+		x = strings.TrimSpace(x)
+		if x == "" {
+			continue
+		}
+		n := x
+		if !strings.HasSuffix(x, "@g.us") {
+			n = strings.Map(func(c rune) rune {
+				if c >= '0' && c <= '9' {
+					return c
+				}
+				return -1
+			}, x)
+			if len(n) == 10 || len(n) == 11 {
+				n = "55" + n
+			}
+		}
+		if !reNumero.MatchString(n) {
+			return nil, "Número inválido: " + x + ". Use DDD e número, como 11 90000-0000."
+		}
+		if !slices.Contains(r, n) {
+			r = append(r, n)
+		}
+	}
+	return r, ""
+}
+
+func (s *Servidor) salvarAlertas(w http.ResponseWriter, r *http.Request, u usuario) error {
+	modo, end := r.FormValue("modo"), strings.TrimSpace(r.FormValue("url"))
+	destinos, erro := numeros(r.FormValue("destinos"))
+	c, err := s.M.B.Config()
+	if err != nil {
+		return err
+	}
+	chave := c.AlertaChave
+	if x := strings.TrimSpace(r.FormValue("chave")); x != "" {
+		chave = s.M.C.Cifrar(x)
+	} else if end != c.AlertaURL && chave != "" && erro == "" {
+		erro = "O endereço mudou. Digite a chave de novo para confirmar o envio a ele."
+	}
+	testar := r.FormValue("testar") == "1"
+	e, errURL := url.Parse(end)
+	switch {
+	case erro != "":
+	case modo != "" && modo != "problemas" && modo != "sempre":
+		erro = "Escolha quando avisar."
+	case end != "" && (errURL != nil || (e.Scheme != "http" && e.Scheme != "https") || e.Host == ""):
+		erro = "O endereço precisa começar com http:// ou https://."
+	case (modo != "" || testar) && (end == "" || chave == "" || len(destinos) == 0):
+		erro = "Para avisar, preencha o endereço, a chave e pelo menos um número."
+	}
+	if erro != "" {
+		return s.telaAjustes(w, u, "", erro)
+	}
+	for k, v := range map[string]string{"alerta_modo": modo, "alerta_url": end, "alerta_chave": chave, "alerta_destinos": banco.Texto(destinos)} {
+		if err := s.M.B.Definir(k, v); err != nil {
+			return err
+		}
+	}
+	s.M.B.Auditar(u.Nome, "Alterou os avisos por WhatsApp")
+	if testar {
+		if err := s.M.EnviarWhatsApp("✅ *Backup dos firewalls*\nTeste do ndb: os avisos vão chegar por aqui."); err != nil {
+			return s.telaAjustes(w, u, "", "Ajustes salvos, mas o teste falhou: "+err.Error())
+		}
+		return ir(w, r, "/ajustes?ok=teste")
+	}
 	return ir(w, r, "/ajustes?ok=salvo")
 }
 

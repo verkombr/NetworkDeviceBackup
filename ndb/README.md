@@ -59,6 +59,13 @@ do FortiGate, e coletas simultâneas no mesmo equipamento podem se atrapalhar.
 formato da v1, com três acréscimos: status `Warning`, `stale` (sem backup bom há mais
 de 26 h) e `age_seconds`. `GET /saude` responde `ok`, sem token.
 
+### Avisos por WhatsApp
+
+Em *Ajustes → Avisos por WhatsApp*, informe o endereço de envio da Evolution
+(`http://servidor:8080/send/text`), a chave da instância e os números. Quando a rotina
+diária termina, o ndb manda um resumo, sempre ou só se houver falha. Backup manual não avisa.
+Se o próprio ndb estiver parado, nenhum aviso sai: monitore `/saude` no Zabbix.
+
 ## Guardar cópia do próprio ndb
 
 Copie para outro servidor, separadamente:
