@@ -1,0 +1,9 @@
+# Dependências diretas do FortiBackup (v1)
+Flask==3.1.2
+Flask-SQLAlchemy==3.1.1
+netmiko==4.6.0
+paramiko==4.0.0
+GitPython==3.1.46
+APScheduler==3.11.2
+# O venv de produção também carrega transitive deps (bcrypt, cryptography,
+# pyserial, ntc_templates, sshtunnel, scp, textfsm, etc.) puxadas pelo netmiko/paramiko.

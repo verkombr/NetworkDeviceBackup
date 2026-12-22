@@ -1,0 +1,10 @@
+# DADOS — nunca versionar
+firewalls.db*
+backups/
+venv/
+debug_*.log
+__pycache__/
+*.pyc
+.env
+fortibackup.env
+.fernet_key

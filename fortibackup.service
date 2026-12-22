@@ -1,0 +1,15 @@
+# /etc/systemd/system/fortibackup.service
+[Unit]
+Description=FortiBackup Web Service
+After=network.target
+
+[Service]
+User=root
+Group=root
+WorkingDirectory=/opt/fortibackup
+Environment="GIT_PYTHON_GIT_EXECUTABLE=/usr/bin/git"
+ExecStart=/opt/fortibackup/venv/bin/python app.py
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

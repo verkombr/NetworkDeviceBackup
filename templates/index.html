@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>FortiBackup</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" />
+
+    <style>
+        .status-Success { color: white; background-color: #28a745; padding: 5px; border-radius: 4px; font-weight: bold;}
+        .status-Fail { color: white; background-color: #dc3545; padding: 5px; border-radius: 4px; font-weight: bold;}
+        .status-Pending { color: black; background-color: #ffc107; padding: 5px; border-radius: 4px; font-weight: bold;}
+        .status-Running { color: white; background-color: #17a2b8; padding: 5px; border-radius: 4px; font-weight: bold;}
+        .select2-container--bootstrap-5 .select2-selection { border-color: #ced4da; }
+    </style>
+</head>
+<body class="bg-light">
+<div class="container-fluid mt-4">
+    <div class="row mb-3 align-items-center">
+        <div class="col-md-3 d-flex align-items-center">
+            <h2 class="mb-0"><i class="fa-solid fa-shield-halved"></i> FortiBackup</h2>
+            <span class="badge bg-dark ms-3 fs-6" title="Total de Firewalls Cadastrados">{{ firewalls|length }} Hosts</span>
+        </div>
+        
+        <div class="col-md-4">
+            <div class="input-group">
+                <span class="input-group-text"><i class="fa-solid fa-search"></i></span>
+                <input type="text" id="searchInput" class="form-control" placeholder="Buscar...">
+            </div>
+        </div>
+        <div class="col-md-5 text-end">
+            <a href="/backup_all" class="btn btn-primary"><i class="fa-solid fa-sync"></i> Backup All</a>
+            <button class="btn btn-secondary" data-bs-toggle="modal" data-bs-target="#settingsModal"><i class="fa-solid fa-cog"></i> Configs</button>
+            <div class="btn-group">
+                <button class="btn btn-success dropdown-toggle" data-bs-toggle="dropdown"><i class="fa-solid fa-plus"></i> Novo</button>
+                <ul class="dropdown-menu">
+                    <li><a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#addFwModal">Firewall</a></li>
+                    <li><a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#addProxyModal">Proxy</a></li>
+                    <li><a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#addGroupModal">Grupo</a></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <ul class="nav nav-tabs" id="myTab" role="tablist">
+        <li class="nav-item">
+            <button class="nav-link active" id="firewalls-tab" data-bs-toggle="tab" data-bs-target="#firewalls" type="button">
+                Firewalls <span class="badge bg-secondary ms-1 rounded-pill">{{ firewalls|length }}</span>
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" id="proxies-tab" data-bs-toggle="tab" data-bs-target="#proxies" type="button">
+                Proxies <span class="badge bg-secondary ms-1 rounded-pill">{{ proxies|length }}</span>
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" id="groups-tab" data-bs-toggle="tab" data-bs-target="#groups" type="button">
+                Grupos <span class="badge bg-secondary ms-1 rounded-pill">{{ groups|length }}</span>
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content card shadow-sm border-top-0 rounded-bottom">
+        
+        <div class="tab-pane fade show active" id="firewalls" role="tabpanel">
+            <div class="card-body">
+                <table class="table table-hover align-middle" id="tableFirewalls">
+                    <thead class="table-dark">
+                        <tr><th>Group</th><th>Name</th><th>Address (IP:Port)</th><th>Conn</th><th>Status</th><th>Last Update</th><th>Actions</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for fw in firewalls %}
+                        <tr>
+                            <td><span class="badge bg-secondary">{{ fw.group.name }}</span></td>
+                            <td><strong>{{ fw.name }}</strong></td>
+                            <td>{{ fw.ip }}:{{ fw.port }}</td>
+                            <td>{% if fw.proxy %}<i class="fa-solid fa-network-wired"></i> {{ fw.proxy.name }}{% else %}Direct{% endif %}</td>
+                            <td><span class="status-{{ fw.last_status }}">{{ fw.last_status }}</span>
+                                {% if fw.last_status == 'Fail' %}<i class="fa-solid fa-circle-info text-danger" title="{{ fw.last_message }}"></i>{% endif %}
+                            </td>
+                            <td>{{ fw.last_update.strftime('%Y-%m-%d %H:%M:%S') if fw.last_update else 'Never' }}</td>
+                            <td>
+                                <button class="btn btn-sm btn-warning btn-edit-fw" 
+                                        data-id="{{ fw.id }}" data-name="{{ fw.name }}" data-group="{{ fw.group_id }}" 
+                                        data-ip="{{ fw.ip }}" data-port="{{ fw.port }}" 
+                                        data-proxy="{{ fw.proxy_id if fw.proxy_id else 'None' }}"
+                                        data-user="{{ fw.custom_user if fw.custom_user else '' }}"
+                                        data-bs-toggle="modal" data-bs-target="#editFwModal"><i class="fa-solid fa-pencil"></i></button>
+                                <a href="/backup_now/{{ fw.id }}" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-refresh"></i></a>
+                                <a href="/versions/{{ fw.id }}" class="btn btn-sm btn-outline-dark"><i class="fa-solid fa-code-branch"></i></a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="tab-pane fade" id="proxies" role="tabpanel">
+            <div class="card-body">
+                <table class="table table-hover align-middle" id="tableProxies">
+                    <thead class="table-dark"><tr><th>Name</th><th>IP Address</th><th>User</th><th>Actions</th></tr></thead>
+                    <tbody>
+                        {% for p in proxies %}
+                        <tr>
+                            <td><strong>{{ p.name }}</strong></td><td>{{ p.ip }}</td><td>{{ p.user }}</td>
+                            <td>
+                                <button class="btn btn-sm btn-warning btn-edit-proxy" data-id="{{ p.id }}" data-name="{{ p.name }}" data-ip="{{ p.ip }}" data-user="{{ p.user }}" data-bs-toggle="modal" data-bs-target="#editProxyModal"><i class="fa-solid fa-pencil"></i></button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="tab-pane fade" id="groups" role="tabpanel">
+            <div class="card-body">
+                <table class="table table-hover align-middle" id="tableGroups">
+                    <thead class="table-dark"><tr><th>ID</th><th>Name</th><th>Actions</th></tr></thead>
+                    <tbody>
+                        {% for g in groups %}
+                        <tr>
+                            <td>{{ g.id }}</td>
+                            <td><strong>{{ g.name }}</strong></td>
+                            <td>
+                                <button class="btn btn-sm btn-warning btn-edit-group" data-id="{{ g.id }}" data-name="{{ g.name }}" data-bs-toggle="modal" data-bs-target="#editGroupModal"><i class="fa-solid fa-pencil"></i></button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="addFwModal"><div class="modal-dialog"><form class="modal-content" action="/add_fw" method="POST">
+    <div class="modal-header"><h5 class="modal-title">Novo Firewall</h5></div>
+    <div class="modal-body">
+        <input type="text" name="name" class="form-control mb-2" placeholder="Nome" required>
+        <div class="row">
+            <div class="col-8"><input type="text" name="ip" class="form-control mb-2" placeholder="IP Address" required></div>
+            <div class="col-4"><input type="number" name="port" class="form-control mb-2" placeholder="Port" value="22" required></div>
+        </div>
+        <label class="form-label">Grupo</label>
+        <select name="group_id" class="form-select mb-2 select-search" style="width: 100%;">
+            {% for g in groups %}<option value="{{ g.id }}">{{ g.name }}</option>{% endfor %}
+        </select>
+        <label class="form-label">Proxy</label>
+        <select name="proxy_id" class="form-select mb-2 select-search" style="width: 100%;">
+            <option value="None">Sem Proxy (Direct)</option>
+            {% for p in proxies %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+        </select>
+        <hr><input type="text" name="custom_user" class="form-control mb-2" placeholder="User (Opcional)"><input type="password" name="custom_password" class="form-control" placeholder="Pass (Opcional)">
+    </div><div class="modal-footer"><button type="submit" class="btn btn-primary">Salvar</button></div></form></div></div>
+
+<div class="modal fade" id="editFwModal"><div class="modal-dialog"><form class="modal-content" action="/edit_fw" method="POST">
+    <div class="modal-header"><h5 class="modal-title">Editar Firewall</h5></div>
+    <div class="modal-body">
+        <input type="hidden" name="fw_id" id="ef_id">
+        <label>Nome</label><input type="text" name="name" id="ef_name" class="form-control mb-2" required>
+        <div class="row">
+            <div class="col-8"><label>IP</label><input type="text" name="ip" id="ef_ip" class="form-control mb-2" required></div>
+            <div class="col-4"><label>Porta</label><input type="number" name="port" id="ef_port" class="form-control mb-2" required></div>
+        </div>
+        <label>Grupo</label>
+        <select name="group_id" id="ef_group" class="form-select mb-2 select-search" style="width: 100%;">
+            {% for g in groups %}<option value="{{ g.id }}">{{ g.name }}</option>{% endfor %}
+        </select>
+        <label>Proxy</label>
+        <select name="proxy_id" id="ef_proxy" class="form-select mb-2 select-search" style="width: 100%;">
+            <option value="None">Sem Proxy (Direct)</option>
+            {% for p in proxies %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+        </select>
+        <hr><label>User</label><input type="text" name="custom_user" id="ef_user" class="form-control mb-2"><label>Senha</label><input type="password" name="custom_password" class="form-control">
+    </div>
+    <div class="modal-footer d-flex justify-content-between">
+        <a href="#" id="btnDeleteFw" class="btn btn-danger" onclick="return confirm('Tem certeza que deseja DELETAR este Firewall? A ação não pode ser desfeita.')"><i class="fa-solid fa-trash"></i> Excluir</a>
+        <button type="submit" class="btn btn-warning">Salvar Alterações</button>
+    </div>
+</form></div></div>
+
+<div class="modal fade" id="addGroupModal"><div class="modal-dialog"><form class="modal-content" action="/add_group" method="POST"><div class="modal-header"><h5 class="modal-title">Novo Grupo</h5></div><div class="modal-body"><input type="text" name="name" class="form-control" placeholder="Nome do Grupo" required></div><div class="modal-footer"><button type="submit" class="btn btn-primary">Salvar</button></div></form></div></div>
+
+<div class="modal fade" id="editGroupModal"><div class="modal-dialog"><form class="modal-content" action="/edit_group" method="POST">
+    <div class="modal-header"><h5 class="modal-title">Editar Grupo</h5></div>
+    <div class="modal-body"><input type="hidden" name="group_id" id="eg_id"><input type="text" name="name" id="eg_name" class="form-control" required></div>
+    <div class="modal-footer d-flex justify-content-between">
+        <a href="#" id="btnDeleteGroup" class="btn btn-danger" onclick="return confirm('ATENÇÃO: Firewalls neste grupo serão movidos para Default. Continuar?')"><i class="fa-solid fa-trash"></i> Excluir</a>
+        <button type="submit" class="btn btn-warning">Salvar Alterações</button>
+    </div>
+</form></div></div>
+
+<div class="modal fade" id="addProxyModal"><div class="modal-dialog"><form class="modal-content" action="/add_proxy" method="POST"><div class="modal-header"><h5 class="modal-title">Novo Proxy</h5></div><div class="modal-body"><input type="text" name="name" class="form-control mb-2" placeholder="Nome" required><input type="text" name="ip" class="form-control mb-2" placeholder="IP" required><input type="text" name="user" class="form-control mb-2" placeholder="User" required><input type="password" name="password" class="form-control" placeholder="Senha" required></div><div class="modal-footer"><button type="submit" class="btn btn-primary">Salvar</button></div></form></div></div>
+
+<div class="modal fade" id="editProxyModal"><div class="modal-dialog"><form class="modal-content" action="/edit_proxy" method="POST">
+    <div class="modal-header"><h5 class="modal-title">Editar Proxy</h5></div>
+    <div class="modal-body"><input type="hidden" name="proxy_id" id="ep_id"><label>Nome</label><input type="text" name="name" id="ep_name" class="form-control mb-2"><label>IP</label><input type="text" name="ip" id="ep_ip" class="form-control mb-2"><label>User</label><input type="text" name="user" id="ep_user" class="form-control mb-2"><label>Nova Senha</label><input type="password" name="password" class="form-control"></div>
+    <div class="modal-footer d-flex justify-content-between">
+        <a href="#" id="btnDeleteProxy" class="btn btn-danger" onclick="return confirm('ATENÇÃO: Firewalls usando este proxy passarão a usar conexão Direta. Continuar?')"><i class="fa-solid fa-trash"></i> Excluir</a>
+        <button type="submit" class="btn btn-warning">Salvar Alterações</button>
+    </div>
+</form></div></div>
+
+<div class="modal fade" id="settingsModal"><div class="modal-dialog"><form class="modal-content" action="/update_settings" method="POST"><div class="modal-header"><h5 class="modal-title">Global Settings</h5></div><div class="modal-body"><label>User</label><input type="text" name="default_user" class="form-control mb-2" value="{{ settings.default_user }}"><label>Pass</label><input type="password" name="default_password" class="form-control" autocomplete="new-password" placeholder="Em branco = manter a senha atual"></div><div class="modal-footer"><button type="submit" class="btn btn-primary">Salvar</button></div></form></div></div>
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+
+<script>
+    $(document).ready(function() {
+        function initSelect2(modalId) {
+            $(modalId + ' .select-search').select2({
+                theme: 'bootstrap-5',
+                dropdownParent: $(modalId)
+            });
+        }
+        $('#addFwModal').on('shown.bs.modal', function () { initSelect2('#addFwModal'); });
+        $('#editFwModal').on('shown.bs.modal', function () { initSelect2('#editFwModal'); });
+    });
+
+    document.addEventListener("DOMContentLoaded", function() {
+        var hash = window.location.hash;
+        if (hash) {
+            var triggerEl = document.querySelector('#myTab button[data-bs-target="' + hash + '"]');
+            if (triggerEl) { var tab = new bootstrap.Tab(triggerEl); tab.show(); }
+        }
+        var tabEls = document.querySelectorAll('button[data-bs-toggle="tab"]');
+        tabEls.forEach(function(tabEl) {
+            tabEl.addEventListener('shown.bs.tab', function (event) {
+                var target = event.target.getAttribute('data-bs-target');
+                history.pushState(null, null, target);
+            })
+        });
+    });
+
+    var editFwModal = document.getElementById('editFwModal')
+    editFwModal.addEventListener('show.bs.modal', function (event) {
+        var btn = event.relatedTarget
+        document.getElementById('ef_id').value = btn.getAttribute('data-id')
+        document.getElementById('ef_name').value = btn.getAttribute('data-name')
+        document.getElementById('ef_ip').value = btn.getAttribute('data-ip')
+        document.getElementById('ef_port').value = btn.getAttribute('data-port')
+        document.getElementById('ef_user').value = btn.getAttribute('data-user')
+        document.getElementById('btnDeleteFw').href = '/delete_fw/' + btn.getAttribute('data-id');
+
+        var groupId = btn.getAttribute('data-group');
+        var proxyId = btn.getAttribute('data-proxy');
+        $('#ef_group').val(groupId).trigger('change');
+        $('#ef_proxy').val(proxyId).trigger('change');
+    })
+    
+    var editGroupModal = document.getElementById('editGroupModal')
+    editGroupModal.addEventListener('show.bs.modal', function (event) {
+        var btn = event.relatedTarget
+        var gName = btn.getAttribute('data-name');
+        document.getElementById('eg_id').value = btn.getAttribute('data-id')
+        document.getElementById('eg_name').value = gName
+        var deleteBtn = document.getElementById('btnDeleteGroup');
+        if (gName === 'Default') {
+            deleteBtn.style.display = 'none'; 
+        } else {
+            deleteBtn.style.display = 'block'; 
+            deleteBtn.href = '/delete_group/' + btn.getAttribute('data-id');
+        }
+    })
+
+    var editProxyModal = document.getElementById('editProxyModal')
+    editProxyModal.addEventListener('show.bs.modal', function (event) {
+        var btn = event.relatedTarget
+        document.getElementById('ep_id').value = btn.getAttribute('data-id')
+        document.getElementById('ep_name').value = btn.getAttribute('data-name')
+        document.getElementById('ep_ip').value = btn.getAttribute('data-ip')
+        document.getElementById('ep_user').value = btn.getAttribute('data-user')
+        document.getElementById('btnDeleteProxy').href = '/delete_proxy/' + btn.getAttribute('data-id');
+    })
+
+    document.getElementById('searchInput').addEventListener('keyup', function() {
+        var value = this.value.toLowerCase();
+        ['tableFirewalls', 'tableProxies', 'tableGroups'].forEach(function(tid) {
+            var rows = document.querySelectorAll('#'+tid+' tbody tr');
+            rows.forEach(function(row) {
+                row.style.display = row.innerText.toLowerCase().includes(value) ? '' : 'none';
+            });
+        });
+    });
+</script>
+</body></html>
