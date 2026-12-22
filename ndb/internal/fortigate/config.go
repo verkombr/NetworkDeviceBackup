@@ -28,6 +28,33 @@ var (
 	reVolatil = regexp.MustCompile(`(?m)^(#conf_file_ver=|\s*set lastupdate ).*$`)
 )
 
+// Ocultar é a versão para usuários só de leitura: além do que Mascarar esconde,
+// tira as comunidades SNMP, que o FortiOS mostra em texto aberto.
+func Ocultar(c string) string {
+	c = Mascarar(c)
+	if !strings.Contains(c, "config system snmp community") {
+		return c
+	}
+	var b strings.Builder
+	b.Grow(len(c))
+	nivel := 0 // blocos abertos dentro de "config system snmp community"
+	for l := range strings.Lines(c) {
+		t := strings.TrimSpace(l)
+		switch {
+		case t == "config system snmp community":
+			nivel = 1
+		case nivel > 0 && strings.HasPrefix(t, "config "):
+			nivel++
+		case nivel > 0 && t == "end":
+			nivel--
+		case nivel == 1 && strings.HasPrefix(t, "set name "):
+			l = l[:strings.Index(l, "set name ")] + "set name <oculto>\n"
+		}
+		b.WriteString(l)
+	}
+	return b.String()
+}
+
 // Mascarar esconde segredos e trechos que o FortiOS muda a cada leitura (ele cifra as
 // senhas de novo toda vez). É a base para decidir se houve mudança e para comparar versões.
 func Mascarar(c string) string {

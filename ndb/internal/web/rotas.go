@@ -197,7 +197,15 @@ func (s *Servidor) verVersao(w http.ResponseWriter, r *http.Request, u usuario) 
 	if err != nil {
 		return err
 	}
-	return s.mostrar(w, 200, "versao", pagina{Titulo: f.Nome, Secao: "painel", U: u, D: map[string]any{"F": f, "V": r.PathValue("v"), "T": fortigate.Mascarar(t)}})
+	return s.mostrar(w, 200, "versao", pagina{Titulo: f.Nome, Secao: "painel", U: u, D: map[string]any{"F": f, "V": r.PathValue("v"), "T": para(u)(t)}})
+}
+
+// para escolhe o quanto esconder da configuração conforme o perfil.
+func para(u usuario) func(string) string {
+	if u.Admin() {
+		return fortigate.Mascarar
+	}
+	return fortigate.Ocultar
 }
 
 var reArquivo = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
@@ -257,7 +265,7 @@ func (s *Servidor) comparar(w http.ResponseWriter, r *http.Request, u usuario) e
 	if err != nil {
 		return err
 	}
-	dif, mais, menos, err := s.M.V.Comparar(f.ID, fortigate.Mascarar(ta), fortigate.Mascarar(tb))
+	dif, mais, menos, err := s.M.V.Comparar(f.ID, para(u)(ta), para(u)(tb))
 	if err != nil {
 		return err
 	}
@@ -352,7 +360,7 @@ func (s *Servidor) buscar(w http.ResponseWriter, r *http.Request, u usuario) err
 				return
 			}
 			res[i].F = f
-			res[i].Linhas, res[i].Resto = Procurar(fortigate.Mascarar(t), termo, 15)
+			res[i].Linhas, res[i].Resto = Procurar(para(u)(t), termo, 15)
 		}()
 	}
 	wg.Wait()

@@ -19,6 +19,8 @@ import (
 
 const cfgA = "#config-version=x\nconfig system global\n    set hostname \"A\"\nend\nconfig system admin\n    edit \"admin\"\n        set password ENC SEGREDOaaa==\n    next\nend\n"
 
+var servidorDe = map[string]*Servidor{}
+
 func montar(t *testing.T) (*httptest.Server, *banco.Banco) {
 	d := t.TempDir()
 	b, err := banco.Abrir(filepath.Join(d, "x.db"))
@@ -28,11 +30,13 @@ func montar(t *testing.T) (*httptest.Server, *banco.Banco) {
 	c, _ := cofre.Abrir(filepath.Join(d, "chave"), true)
 	v, _ := versoes.Novo(filepath.Join(d, "repos"))
 	m := motor.Novo(b, c, v)
-	h, err := (&Servidor{M: m, Token: "tok"}).Manipulador()
+	sv := &Servidor{M: m, Token: "tok"}
+	h, err := sv.Manipulador()
 	if err != nil {
 		t.Fatal(err)
 	}
 	s := httptest.NewServer(h)
+	servidorDe[s.URL] = sv
 	t.Cleanup(func() { s.Close(); m.Encerrar(time.Second); b.Close() })
 	for _, q := range []error{SalvarUsuario(b, "adm", "senha-do-adm", "admin"), SalvarUsuario(b, "ler", "senha-do-ler", "leitura"),
 		b.Definir("usuario", "bkp"), b.Definir("senha", c.Cifrar("SENHA-GLOBAL"))} {
@@ -140,6 +144,66 @@ func TestInfo(t *testing.T) {
 		if err != nil || r.StatusCode != quer {
 			t.Errorf("token %q: %v %v", tk, r.StatusCode, err)
 		}
+	}
+}
+
+func TestZabbix(t *testing.T) {
+	s, b := montar(t)
+	b.Exec(`UPDATE firewalls SET ativo=1,status='ok',ok_em=?,modelo='M'`, time.Now().Unix()-100)
+	b.Exec(`INSERT INTO firewalls(id,nome,host,grupo_id) VALUES(2,'nunca','h',1)`)
+	pedir := func(tk string) (int, string) {
+		q, _ := http.NewRequest("GET", s.URL+"/zabbix", nil)
+		q.Header.Set("X-API-Token", tk)
+		r, err := http.DefaultClient.Do(q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer r.Body.Close()
+		x, _ := io.ReadAll(r.Body)
+		return r.StatusCode, string(x)
+	}
+	if c, _ := pedir("x"); c != 401 {
+		t.Error("sem token:", c)
+	}
+	_, x := pedir("tok")
+	for _, quer := range []string{`"total":2`, `"em_dia":1`, `"atrasados":1`, `"sem_backup":1`, `"mudaram_24h":1`, `"situacao":1,"idade":10`, `"versoes":2`, `"nome":"nunca","grupo":"Sem grupo","situacao":0,"duracao_ms"`} {
+		if !strings.Contains(x, quer) {
+			t.Errorf("falta %s em %s", quer, x)
+		}
+	}
+}
+
+func TestLeituraNaoVeSNMP(t *testing.T) {
+	s, _ := montar(t)
+	c := "config system global\nend\nconfig system snmp community\n    edit 1\n        set name \"COMUNIDADE\"\n        config hosts\n            edit 1\n                set ip 10.9.9.9\n            next\n        end\n    next\nend\nconfig firewall policy\n    edit 1\n        set name \"regra\"\n    next\nend\n"
+	m := servidorDe[s.URL].M
+	if _, _, err := m.Guardar(1, c, "teste"); err != nil {
+		t.Fatal(err)
+	}
+	for u, quer := range map[string]bool{"adm": true, "ler": false} {
+		cl := entrar(t, s, u)
+		for _, p := range []string{"/firewalls/1/versoes/3", "/firewalls/1/versoes/ultimo", "/firewalls/1/comparar?de=2&ate=3", "/buscar?q=set+name"} {
+			_, x := pegar(t, cl, s.URL+p)
+			if strings.Contains(x, "COMUNIDADE") != quer || !strings.Contains(x, "regra") {
+				t.Errorf("%s em %s", u, p)
+			}
+		}
+	}
+}
+
+func TestRedes(t *testing.T) {
+	r, err := Redes("192.0.2.0/24, 198.51.100.7")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &Servidor{Redes: r}
+	for a, quer := range map[string]bool{"192.0.2.9:1": true, "[::ffff:192.0.2.9]:1": true, "198.51.100.7:1": true, "198.51.100.8:1": false, "127.0.0.1:1": true, "[2001:db8::1]:1": false} {
+		if g := s.permitido(&http.Request{RemoteAddr: a}); g != quer {
+			t.Errorf("%s: %v", a, g)
+		}
+	}
+	if _, err := Redes("192.0.2.0/99"); err == nil {
+		t.Error("aceitou rede inválida")
 	}
 }
 

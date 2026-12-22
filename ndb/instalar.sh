@@ -47,7 +47,9 @@ NDB_PORTA=5050
 # auto = HTTPS com certificado próprio; nao = HTTP sem criptografia
 NDB_TLS=auto
 TZ=America/Sao_Paulo
-# Para o Zabbix ler /info, no cabeçalho X-API-Token
+# Quem pode abrir o ndb, separado por vírgula (inclua o Zabbix). Vazio = todos
+NDB_REDES=
+# Para o Zabbix ler /zabbix e /info, no cabeçalho X-API-Token
 NDB_INFO_TOKEN=$(od -An -tx1 -N32 /dev/urandom | tr -d ' \n')
 ENV
   )

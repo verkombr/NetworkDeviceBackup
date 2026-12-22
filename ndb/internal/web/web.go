@@ -15,7 +15,9 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -41,6 +43,7 @@ type Servidor struct {
 	Token  string // acesso de leitura a /info
 	Seguro bool   // cookies só por HTTPS
 	Versao string
+	Redes  []netip.Prefix // quem pode acessar; vazio = todos
 
 	telas map[string]*template.Template
 	mu    sync.Mutex
@@ -105,6 +108,7 @@ func (s *Servidor) Manipulador() (http.Handler, error) {
 		fmt.Fprintln(w, "ok")
 	})
 	x.HandleFunc("GET /info", s.info)
+	x.HandleFunc("GET /zabbix", s.zabbix)
 	x.HandleFunc("GET /entrar", s.entrarTela)
 	x.HandleFunc("POST /entrar", s.entrar)
 	x.HandleFunc("POST /sair", s.sair)
@@ -154,9 +158,46 @@ func (s *Servidor) Manipulador() (http.Handler, error) {
 		} else {
 			c.Set("Cache-Control", "no-store")
 		}
+		if !s.permitido(r) {
+			slog.Warn("acesso fora de NDB_REDES", "ip", ip(r))
+			http.Error(w, "Acesso negado", 403)
+			return
+		}
 		r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 		h.ServeHTTP(w, r)
 	}), nil
+}
+
+func (s *Servidor) permitido(r *http.Request) bool {
+	if len(s.Redes) == 0 {
+		return true
+	}
+	a, err := netip.ParseAddr(ip(r))
+	if err != nil {
+		return false
+	}
+	a = a.Unmap()
+	return a.IsLoopback() || slices.ContainsFunc(s.Redes, func(p netip.Prefix) bool { return p.Contains(a) })
+}
+
+// Redes lê uma lista como "192.0.2.0/24, 198.51.100.7".
+func Redes(t string) (r []netip.Prefix, err error) {
+	for _, x := range strings.FieldsFunc(t, func(c rune) bool { return c == ',' || c == ' ' }) {
+		if !strings.Contains(x, "/") {
+			a, err := netip.ParseAddr(x)
+			if err != nil {
+				return nil, fmt.Errorf("NDB_REDES: %q não é um IP ou rede", x)
+			}
+			r = append(r, netip.PrefixFrom(a, a.BitLen()))
+			continue
+		}
+		p, err := netip.ParsePrefix(x)
+		if err != nil {
+			return nil, fmt.Errorf("NDB_REDES: %q não é um IP ou rede", x)
+		}
+		r = append(r, p.Masked())
+	}
+	return r, nil
 }
 
 func resumo(t string) string { h := sha256.Sum256([]byte(t)); return hex.EncodeToString(h[:]) }
@@ -250,6 +291,12 @@ func (s *Servidor) entrar(w http.ResponseWriter, r *http.Request) {
 		t = tentativas{}
 		delete(s.erros, quem)
 	}
+	if t.n < 6 {
+		if len(s.erros) > 10000 {
+			clear(s.erros)
+		}
+		s.erros[quem] = tentativas{t.n + 1, time.Now().Add(5 * time.Minute)}
+	}
 	s.mu.Unlock()
 	if t.n >= 6 {
 		s.telaLogin(w, 429, "Muitas tentativas. Espere 5 minutos e tente de novo.")
@@ -260,12 +307,6 @@ func (s *Servidor) entrar(w http.ResponseWriter, r *http.Request) {
 	hash := string(hashFalso)
 	err := s.M.B.QueryRow(`SELECT id,nome,hash FROM usuarios WHERE nome=?`, nome).Scan(&u.ID, &u.Nome, &hash)
 	if e := bcrypt.CompareHashAndPassword([]byte(hash), []byte(r.FormValue("senha"))); err != nil || e != nil {
-		s.mu.Lock()
-		if len(s.erros) > 10000 {
-			clear(s.erros)
-		}
-		s.erros[quem] = tentativas{s.erros[quem].n + 1, time.Now().Add(5 * time.Minute)}
-		s.mu.Unlock()
 		slog.Warn("login recusado", "ip", quem)
 		s.telaLogin(w, 401, "Usuário ou senha incorretos.")
 		return
@@ -292,10 +333,17 @@ func (s *Servidor) sair(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/entrar", http.StatusSeeOther)
 }
 
-// info mantém o formato do /info da v1 para o Zabbix só precisar trocar o endereço.
-func (s *Servidor) info(w http.ResponseWriter, r *http.Request) {
+func (s *Servidor) tokenOK(w http.ResponseWriter, r *http.Request) bool {
 	if s.Token == "" || subtle.ConstantTimeCompare([]byte(r.Header.Get("X-API-Token")), []byte(s.Token)) != 1 {
 		http.Error(w, "token inválido", 401)
+		return false
+	}
+	return true
+}
+
+// info mantém o formato do /info da v1 para o Zabbix só precisar trocar o endereço.
+func (s *Servidor) info(w http.ResponseWriter, r *http.Request) {
+	if !s.tokenOK(w, r) {
 		return
 	}
 	l, err := s.M.B.Firewalls("")
@@ -367,21 +415,9 @@ var funcoes = template.FuncMap{
 		}
 		return fmt.Sprintf("há %d dias", int(d.Hours()/24))
 	},
-	"dur": func(ms int64) string { return strings.Replace(fmt.Sprintf("%.1f s", float64(ms)/1000), ".", ",", 1) },
-	"kb":  func(n int64) string { return fmt.Sprintf("%d KB", (n+1023)/1024) },
-	"situacao": func(f banco.Firewall) string {
-		switch {
-		case !f.Ativo:
-			return "pausado"
-		case f.Status == banco.Falha || f.Status == banco.Alerta:
-			return f.Status
-		case f.Status == "":
-			return "novo"
-		case atrasado(f):
-			return "atrasado"
-		}
-		return "ok"
-	},
+	"dur":      func(ms int64) string { return strings.Replace(fmt.Sprintf("%.1f s", float64(ms)/1000), ".", ",", 1) },
+	"kb":       func(n int64) string { return fmt.Sprintf("%d KB", (n+1023)/1024) },
+	"situacao": situacao,
 	"rotulo": func(s string) string {
 		return map[string]string{"ok": "Em dia", "falha": "Falhou", "alerta": "Conferir", "novo": "Sem backup", "atrasado": "Atrasado",
 			"pausado": "Pausado", "fila": "Na fila", "rodando": "Fazendo backup"}[s]

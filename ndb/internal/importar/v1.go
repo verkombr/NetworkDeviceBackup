@@ -319,6 +319,10 @@ func importarUm(b *banco.Banco, d *versoes.Deposito, id int64, l []revisao, ler 
 	var ms []meta
 	var ultimaMasc, ultimo string
 	i := 0
+	// Sobra de uma importação interrompida: não há versão registrada, pode recomeçar.
+	if err := d.Apagar(id); err != nil {
+		return 0, "", err
+	}
 	hs, err := d.Importar(id, func() (*versoes.Importada, error) {
 		for ; i < len(l); i++ {
 			c, err := ler(l[i].blob)

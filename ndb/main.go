@@ -49,7 +49,7 @@ const ajuda = `Uso: ndb <comando>
   verificar                      confere a integridade de todos os históricos
   versao
 
-Variáveis: NDB_DADOS, NDB_CHAVE, NDB_PORTA, NDB_TLS (auto|nao), NDB_INFO_TOKEN
+Variáveis: NDB_DADOS, NDB_CHAVE, NDB_PORTA, NDB_TLS (auto|nao), NDB_INFO_TOKEN, NDB_REDES
 `
 
 func env(k, padrao string) string {
@@ -181,6 +181,10 @@ func servir(b *banco.Banco, c *cofre.Cofre, d *versoes.Deposito, dados string) e
 	m := motor.Novo(b, c, d)
 	seguro := env("NDB_TLS", "auto") != "nao"
 	s := &web.Servidor{M: m, Token: os.Getenv("NDB_INFO_TOKEN"), Seguro: seguro, Versao: versao}
+	var err error
+	if s.Redes, err = web.Redes(os.Getenv("NDB_REDES")); err != nil {
+		return err
+	}
 	h, err := s.Manipulador()
 	if err != nil {
 		return err

@@ -8,6 +8,7 @@ Situação em 22/12/2026. Os itens de cada parte estão na ordem sugerida.
 - [ ] Fazer backup de todos e tratar as falhas
 - [ ] Ligar a rotina diária e rodar 7 dias em paralelo com a v1
 - [x] Alerta de falha por WhatsApp (falta configurar em Ajustes)
+- [x] Coleta pelo Zabbix, sem triggers (falta importar o template)
 - [ ] Cópia automática do histórico para outro servidor
 - [ ] Teste de restauração em um FortiGate de laboratório
 - [ ] Desligar a v1

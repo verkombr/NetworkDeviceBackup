@@ -30,6 +30,11 @@ sudo bash /opt/NetworkDeviceBackup/ndb/atualizar.sh
 
 Baixa, compila, reinicia e testa. Se a versão nova não responder, volta para a anterior.
 
+## Restringir quem acessa
+
+Em `/etc/ndb/ndb.env`, por exemplo `NDB_REDES=192.0.2.0/24,198.51.100.7`, e depois
+`sudo systemctl restart ndb`. Inclua a rede do NOC e o servidor (ou proxy) do Zabbix.
+
 ## Convivência com a v1
 
 O backup diário nasce **desligado**. Teste alguns firewalls pela tela e só depois
@@ -54,6 +59,19 @@ do FortiGate, e coletas simultâneas no mesmo equipamento podem se atrapalhar.
   *apenas* uma senha não cria versão, mas o arquivo mais recente sempre a contém.
 
 ## Monitoramento
+
+### Zabbix
+
+O template [`zabbix/ndb_template.yaml`](zabbix/ndb_template.yaml) (Zabbix 6.0 ou mais novo)
+só coleta dados, sem triggers. Traz os totais e, por firewall, situação, idade do último
+backup, duração, tamanho, versões guardadas, modelo, FortiOS e mensagem.
+
+1. *Data collection → Templates → Import* e escolha o arquivo.
+2. Crie um host `ndb` com o template. Não precisa de interface nem de agente.
+3. Preencha as macros do host: `{$NDB.URL}` (`https://<servidor>:5050`) e `{$NDB.TOKEN}`
+   (`NDB_INFO_TOKEN` de `/etc/ndb/ndb.env`).
+
+### API
 
 `GET /info` com o cabeçalho `X-API-Token` (valor em `/etc/ndb/ndb.env`) responde no
 formato da v1, com três acréscimos: status `Warning`, `stale` (sem backup bom há mais

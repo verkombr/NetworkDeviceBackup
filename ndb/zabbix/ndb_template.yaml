@@ -1,0 +1,426 @@
+zabbix_export:
+  version: '6.0'
+  date: '2026-12-22T13:00:00Z'
+  groups:
+    - uuid: 8aa0796cae9840c6ac96d3b389e20541
+      name: Templates/Verkom
+  templates:
+    - uuid: dcdc858dfd334e40840398990eef3331
+      template: 'ndb - Backup de firewalls'
+      name: 'ndb - Backup de firewalls'
+      description: 'Coleta os dados do ndb por HTTP. Sem triggers: os avisos saem pelo próprio ndb.'
+      groups:
+        - name: Templates/Verkom
+      items:
+        - uuid: cdbf774b6ba449848a5484aee4e88342
+          name: 'ndb: Dados'
+          type: HTTP_AGENT
+          key: ndb.dados
+          delay: 5m
+          history: '0'
+          trends: '0'
+          value_type: TEXT
+          description: 'Item mestre; todos os outros saem dele.'
+          timeout: 15s
+          url: '{$NDB.URL}/zabbix'
+          headers:
+            - name: X-API-Token
+              value: '{$NDB.TOKEN}'
+          tags:
+            - tag: component
+              value: coleta
+        - uuid: 1c258fed906c43f2bfa9f8d9d0824dcb
+          name: 'ndb: Serviço responde'
+          type: HTTP_AGENT
+          key: ndb.saude
+          delay: 1m
+          description: '1 quando /saude responde ok.'
+          valuemap:
+            name: 'ndb: Sim e não'
+          preprocessing:
+            - type: REGEX
+              parameters:
+                - '^ok'
+                - '1'
+              error_handler: CUSTOM_VALUE
+              error_handler_params: '0'
+          timeout: 10s
+          url: '{$NDB.URL}/saude'
+          tags:
+            - tag: component
+              value: servico
+        - uuid: cdb42ea0426e4e47b7149fd36181d325
+          name: 'ndb: Firewalls no backup'
+          type: DEPENDENT
+          key: ndb.total
+          delay: '0'
+          history: 90d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - '$.resumo.total'
+          master_item:
+            key: ndb.dados
+          tags:
+            - tag: component
+              value: 'resumo'
+        - uuid: b03ab694f17043138f45697d15fb6fbe
+          name: 'ndb: Em dia'
+          type: DEPENDENT
+          key: ndb.em_dia
+          delay: '0'
+          history: 90d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - '$.resumo.em_dia'
+          master_item:
+            key: ndb.dados
+          tags:
+            - tag: component
+              value: 'resumo'
+        - uuid: 8653b7c2356e48efa66da1a4b9d0ccce
+          name: 'ndb: Com falha'
+          type: DEPENDENT
+          key: ndb.falhas
+          delay: '0'
+          history: 90d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - '$.resumo.falhas'
+          master_item:
+            key: ndb.dados
+          tags:
+            - tag: component
+              value: 'resumo'
+        - uuid: 0d303a46cae2432cbdf1a4bf48de62bf
+          name: 'ndb: Atrasados'
+          type: DEPENDENT
+          key: ndb.atrasados
+          delay: '0'
+          history: 90d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - '$.resumo.atrasados'
+          master_item:
+            key: ndb.dados
+          tags:
+            - tag: component
+              value: 'resumo'
+        - uuid: aa2d0f055fb64413bdf941c636c660a8
+          name: 'ndb: Para conferir'
+          type: DEPENDENT
+          key: ndb.alertas
+          delay: '0'
+          history: 90d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - '$.resumo.alertas'
+          master_item:
+            key: ndb.dados
+          tags:
+            - tag: component
+              value: 'resumo'
+        - uuid: 672e09e50b49487aa8603d508aa560b4
+          name: 'ndb: Sem nenhum backup'
+          type: DEPENDENT
+          key: ndb.sem_backup
+          delay: '0'
+          history: 90d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - '$.resumo.sem_backup'
+          master_item:
+            key: ndb.dados
+          tags:
+            - tag: component
+              value: 'resumo'
+        - uuid: 760ebad345354ddd91fa38fa4065d3c4
+          name: 'ndb: Mudaram nas últimas 24 h'
+          type: DEPENDENT
+          key: ndb.mudaram_24h
+          delay: '0'
+          history: 90d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - '$.resumo.mudaram_24h'
+          master_item:
+            key: ndb.dados
+          tags:
+            - tag: component
+              value: 'resumo'
+        - uuid: 4845eb7453b94b9494490e8b650d106c
+          name: 'ndb: Backups em andamento'
+          type: DEPENDENT
+          key: ndb.fila
+          delay: '0'
+          history: 90d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - '$.resumo.fila'
+          master_item:
+            key: ndb.dados
+          tags:
+            - tag: component
+              value: 'resumo'
+        - uuid: 0c4cd70842864ea380ba380d41324668
+          name: 'ndb: Tamanho das configurações'
+          type: DEPENDENT
+          key: ndb.tamanho_total
+          delay: '0'
+          history: 90d
+          units: 'B'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - '$.resumo.tamanho_total'
+          master_item:
+            key: ndb.dados
+          tags:
+            - tag: component
+              value: 'resumo'
+        - uuid: ee72c6609e574e988c5c0dfdf224167b
+          name: 'ndb: Rotina diária ligada'
+          type: DEPENDENT
+          key: ndb.rotina_ativa
+          delay: '0'
+          history: 90d
+          valuemap:
+            name: 'ndb: Sim e não'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - '$.resumo.rotina_ativa'
+          master_item:
+            key: ndb.dados
+          tags:
+            - tag: component
+              value: 'resumo'
+      discovery_rules:
+        - uuid: 22fdd18169d8464983365e794146e6ea
+          name: 'ndb: Firewalls'
+          type: DEPENDENT
+          key: ndb.firewalls.discovery
+          delay: '0'
+          lifetime: 30d
+          item_prototypes:
+            - uuid: 097fc77a5a4e4eceb5d2c53e4c0796c9
+              name: '{#NOME}: Situação'
+              type: DEPENDENT
+              key: 'ndb.fw.situacao[{#ID}]'
+              delay: '0'
+              history: 90d
+              valuemap:
+                name: 'ndb: Situação'
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.firewalls[?(@.id=={#ID})].situacao.first()'
+              master_item:
+                key: ndb.dados
+              tags:
+                - tag: component
+                  value: 'firewall'
+                - tag: firewall
+                  value: '{#NOME}'
+                - tag: cliente
+                  value: '{#GRUPO}'
+            - uuid: 71ab760b3d9f4c77ac507b79cd60d8f9
+              name: '{#NOME}: Idade do último backup bom'
+              type: DEPENDENT
+              key: 'ndb.fw.idade[{#ID}]'
+              delay: '0'
+              history: 90d
+              units: 's'
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.firewalls[?(@.id=={#ID})].idade.first()'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: ndb.dados
+              tags:
+                - tag: component
+                  value: 'firewall'
+                - tag: firewall
+                  value: '{#NOME}'
+                - tag: cliente
+                  value: '{#GRUPO}'
+            - uuid: 57d65ca3bddb4e889becc01d19284285
+              name: '{#NOME}: Duração do backup'
+              type: DEPENDENT
+              key: 'ndb.fw.duracao[{#ID}]'
+              delay: '0'
+              history: 90d
+              units: '!ms'
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.firewalls[?(@.id=={#ID})].duracao_ms.first()'
+              master_item:
+                key: ndb.dados
+              tags:
+                - tag: component
+                  value: 'firewall'
+                - tag: firewall
+                  value: '{#NOME}'
+                - tag: cliente
+                  value: '{#GRUPO}'
+            - uuid: 11ca4138119348e08241f97f4fad1e99
+              name: '{#NOME}: Tamanho da configuração'
+              type: DEPENDENT
+              key: 'ndb.fw.tamanho[{#ID}]'
+              delay: '0'
+              history: 90d
+              units: 'B'
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.firewalls[?(@.id=={#ID})].tamanho.first()'
+              master_item:
+                key: ndb.dados
+              tags:
+                - tag: component
+                  value: 'firewall'
+                - tag: firewall
+                  value: '{#NOME}'
+                - tag: cliente
+                  value: '{#GRUPO}'
+            - uuid: c96e15539d5d40d3b1c56aeee3bd0029
+              name: '{#NOME}: Versões guardadas'
+              type: DEPENDENT
+              key: 'ndb.fw.versoes[{#ID}]'
+              delay: '0'
+              history: 90d
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.firewalls[?(@.id=={#ID})].versoes.first()'
+              master_item:
+                key: ndb.dados
+              tags:
+                - tag: component
+                  value: 'firewall'
+                - tag: firewall
+                  value: '{#NOME}'
+                - tag: cliente
+                  value: '{#GRUPO}'
+            - uuid: c97309e2922a4cec84e0d486044898e2
+              name: '{#NOME}: Modelo'
+              type: DEPENDENT
+              key: 'ndb.fw.modelo[{#ID}]'
+              delay: '0'
+              history: 90d
+              trends: '0'
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.firewalls[?(@.id=={#ID})].modelo.first()'
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: ndb.dados
+              tags:
+                - tag: component
+                  value: 'firewall'
+                - tag: firewall
+                  value: '{#NOME}'
+                - tag: cliente
+                  value: '{#GRUPO}'
+            - uuid: c1945a77cfff44ee9a1731eafd1ee587
+              name: '{#NOME}: FortiOS'
+              type: DEPENDENT
+              key: 'ndb.fw.fortios[{#ID}]'
+              delay: '0'
+              history: 90d
+              trends: '0'
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.firewalls[?(@.id=={#ID})].fortios.first()'
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: ndb.dados
+              tags:
+                - tag: component
+                  value: 'firewall'
+                - tag: firewall
+                  value: '{#NOME}'
+                - tag: cliente
+                  value: '{#GRUPO}'
+            - uuid: 3385360bc9444158a8fcbabdda003553
+              name: '{#NOME}: Última mensagem'
+              type: DEPENDENT
+              key: 'ndb.fw.mensagem[{#ID}]'
+              delay: '0'
+              history: 90d
+              trends: '0'
+              value_type: TEXT
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.firewalls[?(@.id=={#ID})].mensagem.first()'
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: ndb.dados
+              tags:
+                - tag: component
+                  value: 'firewall'
+                - tag: firewall
+                  value: '{#NOME}'
+                - tag: cliente
+                  value: '{#GRUPO}'
+          master_item:
+            key: ndb.dados
+          lld_macro_paths:
+            - lld_macro: '{#GRUPO}'
+              path: $.grupo
+            - lld_macro: '{#ID}'
+              path: $.id
+            - lld_macro: '{#NOME}'
+              path: $.nome
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.firewalls
+      macros:
+        - macro: '{$NDB.TOKEN}'
+          type: SECRET_TEXT
+          description: 'NDB_INFO_TOKEN de /etc/ndb/ndb.env'
+        - macro: '{$NDB.URL}'
+          value: 'https://servidor:5050'
+          description: 'Endereço do ndb, sem barra no fim'
+      valuemaps:
+        - uuid: e79c17b82a934cb3bcfd3cf4201dc597
+          name: 'ndb: Sim e não'
+          mappings:
+            - value: '0'
+              newvalue: 'Não'
+            - value: '1'
+              newvalue: 'Sim'
+        - uuid: b263efde2470415b9749a10fffb877b2
+          name: 'ndb: Situação'
+          mappings:
+            - value: '0'
+              newvalue: 'Sem backup'
+            - value: '1'
+              newvalue: 'Em dia'
+            - value: '2'
+              newvalue: 'Conferir'
+            - value: '3'
+              newvalue: 'Falhou'
+            - value: '4'
+              newvalue: 'Atrasado'
