@@ -88,6 +88,32 @@ func TestAPIFalhas(t *testing.T) {
 	}
 }
 
+func TestMensagensDeRede(t *testing.T) {
+	m := novo(t)
+	p := &simulador.Proxy{Usuario: "zbx", Senha: "p"}
+	p.Iniciar()
+	t.Cleanup(p.Fechar)
+	h, porta := p.Endereco()
+	m.B.Exec(`INSERT INTO proxies(id,nome,host,porta,usuario,senha) VALUES(1,'px',?,?,'zbx',?),(2,'morto','127.0.0.1',1,'u',?)`, h, porta, m.C.Cifrar("p"), m.C.Cifrar("p"))
+	for quer, px := range map[string]any{
+		"conexão recusada em 127.0.0.1:1":                     nil,
+		"proxy px não alcançou 127.0.0.1:1: conexão recusada": 1,
+		"proxy morto: conexão recusada em 127.0.0.1:1":        2,
+	} {
+		for _, metodo := range []string{"ssh", "api"} {
+			r, err := m.B.Exec(`INSERT INTO firewalls(nome,host,porta,porta_api,grupo_id,proxy_id,metodo,token) VALUES('F','127.0.0.1',1,1,1,?,?,?)`, px, metodo, m.C.Cifrar("t"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			id, _ := r.LastInsertId()
+			f := m.rodar(t, id)
+			if g := strings.TrimPrefix(f.Mensagem, "API: "); g != quer {
+				t.Errorf("%s: %q, esperava %q", metodo, f.Mensagem, quer)
+			}
+		}
+	}
+}
+
 func TestTrocaDeSSHParaAPI(t *testing.T) {
 	m := novo(t)
 	f := &simulador.Fortigate{Nome: "FW-API", Regras: 200}

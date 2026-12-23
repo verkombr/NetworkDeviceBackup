@@ -173,7 +173,7 @@ func (m *Motor) EnviarResumo(agora time.Time, soProblemas bool) error {
 	return err
 }
 
-const maxNoAlerta = 15
+const maxNoAlerta = 40
 
 // Resumo descreve a situação atual de todos os firewalls ativos.
 func (m *Motor) Resumo(agora time.Time) (texto string, problemas bool, err error) {
@@ -183,12 +183,6 @@ func (m *Motor) Resumo(agora time.Time) (texto string, problemas bool, err error
 	}
 	c, err := m.B.Config()
 	if err != nil {
-		return "", false, err
-	}
-	var mudou int
-	if err := m.B.QueryRow(`SELECT count(DISTINCT v.firewall_id) FROM versoes v JOIN firewalls f ON f.id=v.firewall_id AND f.ativo=1
-		WHERE v.quando>? AND EXISTS(SELECT 1 FROM versoes a WHERE a.firewall_id=v.firewall_id AND a.id<v.id AND a.metodo=v.metodo)`,
-		agora.Add(-24*time.Hour).Unix()).Scan(&mudou); err != nil {
 		return "", false, err
 	}
 	var concluidos int
@@ -216,8 +210,8 @@ func (m *Motor) Resumo(agora time.Time) (texto string, problemas bool, err error
 		icone = "⚠️"
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s *Resumo dos backups*\n%s\n\nConcluídos: %d de %d\nFalharam: %d\nA fazer: %d\nMudaram em 24 h: %d",
-		icone, agora.Format("02/01/2006 15:04"), concluidos, len(l), len(falhas), len(fazer), mudou)
+	fmt.Fprintf(&b, "%s *Resumo dos backups de firewalls*\n%s\n\nConcluídos: %d de %d\nFalharam: %d\nA fazer: %d",
+		icone, agora.Format("02/01/2006 15:04"), concluidos, len(l), len(falhas), len(fazer))
 	if n := len(m.Estados()); n > 0 {
 		fmt.Fprintf(&b, "\nEm andamento agora: %d", n)
 	}

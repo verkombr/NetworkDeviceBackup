@@ -11,6 +11,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -71,7 +72,11 @@ func ColetarAPI(ctx context.Context, fw Destino, px *Destino, l Limites) (r Resu
 			if errors.As(err, &ec) {
 				return 0, nil, ec
 			}
-			return 0, nil, fmt.Errorf("API de %s: %w", fw.Nome, err)
+			var eu *url.Error
+			if errors.As(err, &eu) {
+				err = eu.Err // sem repetir o endereço inteiro na mensagem
+			}
+			return 0, nil, fmt.Errorf("API: %w", err)
 		}
 		defer res.Body.Close()
 		// Uma leitura parada por tempo demais encerra a coleta.

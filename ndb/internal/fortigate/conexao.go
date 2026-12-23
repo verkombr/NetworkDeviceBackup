@@ -150,6 +150,25 @@ func LimitesPadrao() Limites {
 	return Limites{Conectar: 30 * time.Second, Login: 120 * time.Second, Silencio: 120 * time.Second, Total: 20 * time.Minute}
 }
 
+// motivo traduz as falhas de rede mais comuns para uma frase curta.
+func motivo(err error) string {
+	t := strings.ToLower(err.Error())
+	var rede net.Error
+	switch {
+	case errors.Is(err, context.DeadlineExceeded), errors.As(err, &rede) && rede.Timeout(), strings.Contains(t, "timed out"):
+		return "sem resposta"
+	case strings.Contains(t, "refused"):
+		return "conexão recusada"
+	case strings.Contains(t, "no route to host"), strings.Contains(t, "network is unreachable"):
+		return "sem rota"
+	case strings.Contains(t, "no such host"), strings.Contains(t, "name or service not known"):
+		return "nome não encontrado"
+	case strings.Contains(t, "administratively prohibited"):
+		return "o proxy não permite túneis SSH"
+	}
+	return err.Error()
+}
+
 // discador abre conexões TCP até o firewall, direto ou por dentro do proxy.
 type discador func(ctx context.Context, endereco string) (net.Conn, error)
 
@@ -160,14 +179,14 @@ func rota(ctx context.Context, px *Destino, l Limites, r *Resultado) (discador, 
 		return func(ctx context.Context, e string) (net.Conn, error) {
 			c, err := disc.DialContext(ctx, "tcp", e)
 			if err != nil {
-				return nil, fmt.Errorf("sem conexão com o firewall: %w", err)
+				return nil, fmt.Errorf("%s em %s", motivo(err), e)
 			}
 			return c, nil
 		}, func() {}, nil
 	}
 	con, err := disc.DialContext(ctx, "tcp", px.endereco())
 	if err != nil {
-		return nil, nil, fmt.Errorf("conexão com o proxy %s: %w", px.Nome, err)
+		return nil, nil, fmt.Errorf("proxy %s: %s em %s", px.Nome, motivo(err), px.endereco())
 	}
 	pc, vista, err := abrir(ctx, con, *px, true, l.Login)
 	if err != nil {
@@ -192,7 +211,7 @@ func rota(ctx context.Context, px *Destino, l Limites, r *Resultado) (discador, 
 		defer cancela()
 		c, err := pc.DialContext(cd, "tcp", e)
 		if err != nil {
-			return nil, fmt.Errorf("o proxy %s não alcançou %s: %w", px.Nome, e, err)
+			return nil, fmt.Errorf("proxy %s não alcançou %s: %s", px.Nome, e, motivo(err))
 		}
 		return c, nil
 	}, func() { close(fim); pc.Close() }, nil
