@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"regexp"
 	"slices"
@@ -13,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"golang.org/x/crypto/bcrypt"
 
@@ -403,6 +405,10 @@ func (s *Servidor) formFirewall(w http.ResponseWriter, u usuario, f banco.Firewa
 	if err != nil {
 		return err
 	}
+	c, err := s.M.B.Config()
+	if err != nil {
+		return err
+	}
 	t, cod := "Editar "+f.Nome, 200
 	if f.ID == 0 {
 		t = "Novo firewall"
@@ -410,7 +416,7 @@ func (s *Servidor) formFirewall(w http.ResponseWriter, u usuario, f banco.Firewa
 	if erro != "" {
 		cod = 422
 	}
-	return s.mostrar(w, cod, "firewall_form", pagina{Titulo: t, Secao: "painel", U: u, Erro: erro, D: map[string]any{"F": f, "G": g, "P": p}})
+	return s.mostrar(w, cod, "firewall_form", pagina{Titulo: t, Secao: "painel", U: u, Erro: erro, D: map[string]any{"F": f, "G": g, "P": p, "C": c}})
 }
 
 func (s *Servidor) editarFirewall(w http.ResponseWriter, r *http.Request, u usuario) error {
@@ -828,6 +834,33 @@ func (s *Servidor) salvarCredencial(w http.ResponseWriter, r *http.Request, u us
 		}
 	}
 	s.M.B.Auditar(u.Nome, "Alterou a credencial padrão")
+	return ir(w, r, "/ajustes?ok=salvo")
+}
+
+var reAPIUsuario = regexp.MustCompile(`^[A-Za-z0-9_-]{1,35}$`)
+
+func (s *Servidor) salvarAPI(w http.ResponseWriter, r *http.Request, u usuario) error {
+	nome := strings.TrimSpace(r.FormValue("nome"))
+	if !reAPIUsuario.MatchString(nome) {
+		return s.telaAjustes(w, u, "", "O nome do usuário de API aceita letras, números, hífen e sublinhado, até 35 caracteres.")
+	}
+	var ips []string
+	for _, x := range strings.FieldsFunc(r.FormValue("origens"), func(c rune) bool { return c == ',' || c == ';' || unicode.IsSpace(c) }) {
+		a, err := netip.ParseAddr(x)
+		if err != nil || !a.Is4() {
+			return s.telaAjustes(w, u, "", "IP de origem inválido: "+x+".")
+		}
+		if !slices.Contains(ips, a.String()) {
+			ips = append(ips, a.String())
+		}
+	}
+	if err := s.M.B.Definir("api_usuario", nome); err != nil {
+		return err
+	}
+	if err := s.M.B.Definir("api_origens", banco.Texto(ips)); err != nil {
+		return err
+	}
+	s.M.B.Auditar(u.Nome, "Alterou o usuário de API sugerido")
 	return ir(w, r, "/ajustes?ok=salvo")
 }
 

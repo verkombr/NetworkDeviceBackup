@@ -140,6 +140,7 @@ func (s *Servidor) Manipulador() (http.Handler, error) {
 	adm("POST /grupos/{id}/excluir", s.excluirGrupo)
 	adm("GET /ajustes", s.ajustes)
 	adm("POST /ajustes/credencial", s.salvarCredencial)
+	adm("POST /ajustes/api", s.salvarAPI)
 	adm("POST /ajustes/agenda", s.salvarAgenda)
 	adm("POST /ajustes/alertas", s.salvarAlertas)
 	adm("POST /ajustes/usuarios", s.salvarUsuario)
@@ -413,6 +414,13 @@ var funcoes = template.FuncMap{
 	"dur":      func(ms int64) string { return strings.Replace(fmt.Sprintf("%.1f s", float64(ms)/1000), ".", ",", 1) },
 	"kb":       func(n int64) string { return fmt.Sprintf("%d KB", (n+1023)/1024) },
 	"situacao": situacao,
+	"soma":     func(a, b int) int { return a + b },
+	"ipOu": func(h string) string {
+		if a, err := netip.ParseAddr(h); err == nil && a.Is4() {
+			return h
+		}
+		return "IP-DO-PROXY"
+	},
 	"rotulo": func(s string) string {
 		return map[string]string{"ok": "Em dia", "falha": "Falhou", "alerta": "Conferir", "novo": "Sem backup", "atrasado": "Atrasado",
 			"pausado": "Pausado", "fila": "Na fila", "rodando": "Fazendo backup"}[s]

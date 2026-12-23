@@ -5,28 +5,38 @@
   <label>Nome <input name="nome" value="{{$f.Nome}}" required maxlength="100"></label>
   <label>IP ou nome de host <input class="mono" name="host" value="{{$f.Host}}" required></label>
   <label>Grupo <select name="grupo">{{range .D.G}}<option value="{{.ID}}" {{if eq .ID $f.GrupoID}}selected{{end}}>{{.Nome}}</option>{{end}}</select></label>
-  <label>Caminho <select name="proxy"><option value="0">Direto, sem proxy</option>{{range .D.P}}<option value="{{.ID}}" {{if eq .ID $f.ProxyID}}selected{{end}}>via {{.Nome}}</option>{{end}}</select></label>
+  <label>Caminho <select name="proxy"><option value="0">Direto, sem proxy</option>{{range .D.P}}<option value="{{.ID}}" data-ip="{{ipOu .Host}}" {{if eq .ID $f.ProxyID}}selected{{end}}>via {{.Nome}}</option>{{end}}</select></label>
   <fieldset><legend>Como coletar</legend>
     <label class="opcao"><input type="radio" name="metodo" value="ssh" {{if ne $f.Metodo "api"}}checked{{end}}> SSH, com usuário e senha</label>
     <label class="opcao"><input type="radio" name="metodo" value="api" {{if eq $f.Metodo "api"}}checked{{end}}> API, com token</label>
     <label class="curto so-ssh">Porta SSH <input name="porta" type="number" min="1" max="65535" value="{{$f.Porta}}"></label>
     <div class="dupla so-api"><label>Token da API <input name="token" type="password" autocomplete="new-password" {{if $f.Token}}placeholder="Em branco mantém o atual"{{end}}></label>
     <label class="curto">Porta HTTPS <input name="porta_api" type="number" min="1" max="65535" value="{{$f.PortaAPI}}"></label></div>
-    <details class="so-api"><summary>Comandos para o FortiGate</summary>
-      <p class="nota">Já existe um usuário de API, como o do token-gateway? Use só o primeiro bloco com o nome dele e copie o token que você já tem. Gerar outra chave invalida a atual.</p>
-<pre class="cmd">config system api-user
-    edit "NOME-DO-USUARIO"
+    <details class="so-api" {{if not $f.Token}}open{{end}}><summary>Criar o usuário de API no FortiGate</summary>
+      <p class="nota">1. Cole na CLI do FortiGate, como super_admin. Se ele usa VDOMs, rode antes <code>config global</code>.</p>
+      <div class="copiavel"><pre class="cmd" id="cmd-usuario">config system api-user
+    edit "{{.D.C.APIUsuario}}"
+        set comments "Verkom: backup e token-gateway"
         set accprofile "super_admin"
         set vdom "root"
         config trusthost
-            edit 2
+{{range $i, $ip := .D.C.APIOrigens}}            edit {{soma $i 1}}
+                set ipv4-trusthost {{$ip}} 255.255.255.255
+            next
+{{else}}            edit 1
                 set ipv4-trusthost IP-DE-ORIGEM 255.255.255.255
             next
-        end
+{{end}}<span id="linha-proxy" {{if not $f.ProxyID}}hidden{{end}}>            edit {{if .D.C.APIOrigens}}{{soma (len .D.C.APIOrigens) 1}}{{else}}2{{end}}
+                set ipv4-trusthost <span id="ip-proxy">{{range .D.P}}{{if eq .ID $f.ProxyID}}{{ipOu .Host}}{{end}}{{end}}</span> 255.255.255.255
+            next
+</span>        end
     next
-end</pre>
-      <p class="nota">IP de origem é o do servidor de backup ou, com proxy, o do proxy na rede do cliente. Só para usuário novo, gere o token, que aparece uma única vez:</p>
-<pre class="cmd">execute api-user generate-key NOME-DO-USUARIO</pre></details>
+end</pre><button type="button" class="mini" data-copia="cmd-usuario">Copiar</button></div>
+      {{if not .D.C.APIOrigens}}<p class="nota">Preencha os IPs de origem em <a href="/ajustes#api">Ajustes</a> para o comando sair pronto.</p>{{end}}
+      <p class="nota" id="nota-proxy" {{if not $f.ProxyID}}hidden{{end}}>O último IP é o do proxy. Se ele tiver outro endereço na rede do firewall, use esse outro.</p>
+      <p class="nota">2. Gere o token. Ele aparece uma única vez, e gerar outro invalida o anterior.</p>
+      <div class="copiavel"><pre class="cmd" id="cmd-token">execute api-user generate-key {{.D.C.APIUsuario}}</pre><button type="button" class="mini" data-copia="cmd-token">Copiar</button></div>
+      <p class="nota">3. Cole o mesmo token aqui e no token-gateway.</p></details>
   </fieldset>
   <fieldset class="so-ssh"><legend>Credencial SSH</legend>
     <label class="opcao"><input type="radio" name="credencial" value="padrao" {{if not $f.Usuario}}checked{{end}}> Padrão, definida em Ajustes</label>

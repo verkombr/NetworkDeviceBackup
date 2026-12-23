@@ -72,3 +72,22 @@ async function olhar() {
   setTimeout(olhar, havia ? 2500 : 15000);
 }
 if (lista || (um && havia)) setTimeout(olhar, 1500);
+
+// Comando da API: acompanha o proxy escolhido e copia só o que está visível.
+const caminho = document.querySelector("select[name=proxy]"), linhaProxy = document.getElementById("linha-proxy");
+if (caminho && linhaProxy) caminho.addEventListener("change", () => {
+  const ip = caminho.selectedOptions[0].dataset.ip;
+  linhaProxy.hidden = document.getElementById("nota-proxy").hidden = !ip;
+  document.getElementById("ip-proxy").textContent = ip || "";
+});
+for (const b of document.querySelectorAll("[data-copia]")) b.addEventListener("click", async () => {
+  const alvo = document.getElementById(b.dataset.copia);
+  try {
+    await navigator.clipboard.writeText(alvo.innerText.trimEnd() + "\n");
+    b.textContent = "Copiado";
+  } catch { // sem HTTPS o navegador não deixa copiar: seleciona o texto
+    getSelection().selectAllChildren(alvo);
+    b.textContent = "Use Ctrl+C";
+  }
+  setTimeout(() => { b.textContent = "Copiar"; }, 2000);
+});

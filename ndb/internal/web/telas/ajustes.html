@@ -16,6 +16,13 @@
   <label>Senha <input name="senha" type="password" autocomplete="new-password" {{if $c.Senha}}placeholder="Em branco mantém a atual"{{else}}required{{end}}></label>
   <button class="forte">Salvar credencial</button>
 </form></section>
+<section id="api"><h2>Usuário de API nos FortiGates</h2>
+<form class="ficha-form" method="post" action="/ajustes/api">
+  <label>Nome do usuário <input class="mono" name="nome" value="{{$c.APIUsuario}}" autocomplete="off" required maxlength="35"></label>
+  <label>IPs que usam o token, um por linha <textarea class="mono" name="origens" rows="3" placeholder="IP do token-gateway&#10;IP deste servidor">{{linhas $c.APIOrigens}}</textarea></label>
+  <p class="nota">Servem para montar o comando na tela de cada firewall. O IP do proxy entra sozinho quando houver um.</p>
+  <button class="forte">Salvar usuário de API</button>
+</form></section>
 <section id="avisos"><h2>Resumo por WhatsApp</h2>
 <form class="ficha-form" method="post" action="/ajustes/alertas">
   <div class="dupla"><label>Enviar <select name="modo">

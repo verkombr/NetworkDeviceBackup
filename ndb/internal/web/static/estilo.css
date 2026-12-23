@@ -115,6 +115,10 @@ fieldset{border:1px solid var(--linha);border-radius:4px;display:grid;grid-templ
 fieldset:has([value=padrao]:checked) #propria{display:none}
 .ficha-form:has([name=metodo][value=ssh]:checked) .so-api,.ficha-form:has([name=metodo][value=api]:checked) .so-ssh{display:none}
 .ficha-form details .cmd{font-size:.86rem;margin:.6rem 0 0}
+.copiavel{position:relative;margin-bottom:.9rem}
+.ficha-form details>.nota{margin:.5rem 0}
+.copiavel button{position:absolute;top:.5rem;right:.5rem;background:var(--papel)}
+textarea.mono{font-family:HiperMono,monospace}
 .grupos-wa{display:grid;gap:.45rem;max-height:14rem;overflow:auto}
 .perigo{margin-top:2.6rem;max-width:36rem}
 .perigo summary{cursor:pointer;color:var(--ruim)}

@@ -1,6 +1,7 @@
 package web
 
 import (
+	"html"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
@@ -79,7 +80,7 @@ func pegar(t *testing.T, c *http.Client, u string) (int, string) {
 var telasLeitura = []string{"/", "/estado", "/buscar?q=hostname", "/firewalls/1", "/firewalls/1/versoes/1", "/firewalls/1/versoes/ultimo", "/firewalls/1/comparar?de=1&ate=2"}
 var telasAdmin = []string{"/firewalls/1/versoes/1/baixar", "/firewalls/1/versoes/ultimo/baixar", "/firewalls/novo", "/firewalls/1/editar", "/proxies", "/proxies/novo", "/proxies/1/editar", "/grupos", "/ajustes"}
 var acoes = []string{"/firewalls/novo", "/firewalls/1/editar", "/firewalls/1/excluir", "/firewalls/1/backup", "/firewalls/1/chave", "/backup-todos",
-	"/proxies/novo", "/proxies/1/editar", "/proxies/1/excluir", "/proxies/1/chave", "/grupos", "/grupos/2/excluir", "/ajustes/credencial", "/ajustes/agenda", "/ajustes/alertas", "/ajustes/usuarios", "/ajustes/usuarios/1/excluir"}
+	"/proxies/novo", "/proxies/1/editar", "/proxies/1/excluir", "/proxies/1/chave", "/grupos", "/grupos/2/excluir", "/ajustes/credencial", "/ajustes/agenda", "/ajustes/api", "/ajustes/alertas", "/ajustes/usuarios", "/ajustes/usuarios/1/excluir"}
 
 func TestAcesso(t *testing.T) {
 	s, _ := montar(t)
@@ -204,6 +205,28 @@ func TestRedes(t *testing.T) {
 	}
 	if _, err := Redes("192.0.2.0/99"); err == nil {
 		t.Error("aceitou rede inválida")
+	}
+}
+
+func TestComandoDaAPI(t *testing.T) {
+	s, _ := montar(t)
+	c := entrar(t, s, "adm")
+	post := func(v url.Values) int { r, _ := c.PostForm(s.URL+"/ajustes/api", v); return r.StatusCode }
+	if n := post(url.Values{"nome": {`x" end`}}); n != 422 {
+		t.Error("aceitou nome que quebra o comando", n)
+	}
+	if n := post(url.Values{"nome": {"svc"}, "origens": {"192.0.2.300"}}); n != 422 {
+		t.Error("aceitou IP inválido", n)
+	}
+	if n := post(url.Values{"nome": {"svc"}, "origens": {"192.0.2.66\n192.0.2.10"}}); n != 303 {
+		t.Error("salvar", n)
+	}
+	_, x := pegar(t, c, s.URL+"/firewalls/1/editar")
+	for _, q := range []string{`edit "svc"`, "edit 1\n                set ipv4-trusthost 192.0.2.66 255", "edit 2\n                set ipv4-trusthost 192.0.2.10 255",
+		`<span id="linha-proxy" >            edit 3`, `<span id="ip-proxy">127.0.0.1</span>`, "generate-key svc<"} {
+		if !strings.Contains(html.UnescapeString(x), q) {
+			t.Errorf("falta %q", q)
+		}
 	}
 }
 

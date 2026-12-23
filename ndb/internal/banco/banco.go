@@ -310,6 +310,9 @@ type Config struct {
 	AjustarConsole bool
 	UltimaAgenda   string
 
+	APIUsuario string   // nome sugerido para o usuário de API nos FortiGates
+	APIOrigens []string // IPs que usam o token
+
 	AlertaModo     string // "" desligado, "problemas" ou "sempre"
 	AlertaHora     string
 	UltimoAlerta   string // dia do último resumo programado
@@ -324,7 +327,7 @@ type Config struct {
 type GrupoWA struct{ ID, Nome string }
 
 func (b *Banco) Config() (Config, error) {
-	c := Config{AlertaHora: "08:30", AgendaHora: "02:00", Simultaneos: 12, AjustarConsole: true}
+	c := Config{AlertaHora: "08:30", APIUsuario: "verkom-svc-api", AgendaHora: "02:00", Simultaneos: 12, AjustarConsole: true}
 	q, err := b.Query(`SELECT chave,valor FROM config`)
 	if err != nil {
 		return c, err
@@ -352,6 +355,10 @@ func (b *Banco) Config() (Config, error) {
 			c.UltimaAgenda = v
 		case "alerta_modo":
 			c.AlertaModo = v
+		case "api_usuario":
+			c.APIUsuario = v
+		case "api_origens":
+			c.APIOrigens = lista(v)
 		case "alerta_hora":
 			c.AlertaHora = v
 		case "ultimo_alerta":

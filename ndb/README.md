@@ -46,7 +46,8 @@ do FortiGate, e coletas simultâneas no mesmo equipamento podem se atrapalhar.
 - **Coleta:** SSH em Go, com os mesmos métodos de troca de chaves e o mesmo comando
   (`show full-configuration`) da v1. Não há esperas fixas: cada passo segue assim que
   o prompt aparece.
-- **API:** cada firewall pode usar a API em vez do SSH, com um token do perfil
+- **API:** o nome do usuário e os IPs de origem ficam em *Ajustes*, e a tela do firewall monta
+  o comando pronto. Cada firewall pode usar a API em vez do SSH, com um token do perfil
   `super_admin`, direto ou por proxy. O certificado HTTPS é registrado no primeiro contato
   e conferido antes de o token ser enviado. Não há troca automática para SSH: os formatos
   são diferentes e isso criaria mudanças falsas no histórico.
