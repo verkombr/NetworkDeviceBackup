@@ -21,8 +21,8 @@ Objetivo: dispensar o SSH nos firewalls que têm API. O acesso SSH aos proxies c
       comparando com o backup de uma conta `super_admin`
 - [ ] Testar por versão do FortiOS: as mais novas usam `POST` no lugar de `GET`
 - [ ] Decidir entre um token único e um token só para backup
-- [ ] Oferecer API ou SSH por firewall, com SSH de reserva
-- [ ] Tratar a troca de método como marco no histórico: o arquivo da API é diferente do
+- [x] Oferecer API ou SSH por firewall (sem troca automática, para não criar mudanças falsas)
+- [x] Tratar a troca de método como marco no histórico: o arquivo da API é diferente do
       `show full-configuration`, e a primeira comparação não indica mudança real
 
 ### Token único ou separado
@@ -32,7 +32,8 @@ Objetivo: dispensar o SSH nos firewalls que têm API. O acesso SSH aos proxies c
 | Operação | um cadastro por firewall | dois cadastros por firewall |
 | Risco | o token de usuários passa a ter acesso amplo | cada token faz só o seu trabalho |
 
-Recomendação: separado, com os dois guardados no mesmo lugar. **Decisão pendente.**
+Recomendação: separado, com os dois guardados no mesmo lugar. **Decisão da equipe:** token com perfil
+`super_admin`; falta definir se será o mesmo do token-gateway.
 
 ## Integração com o token-gateway
 

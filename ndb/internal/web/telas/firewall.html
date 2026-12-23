@@ -10,11 +10,11 @@
 </div>
 <div id="acompanha" data-id="{{$f.ID}}" {{if .D.Agora}}data-ativo{{end}}></div>
 {{if and $f.Mensagem (or (eq $f.Status "falha") (eq $f.Status "alerta") (eq $f.Status ""))}}<p class="aviso {{if eq $f.Status "falha"}}erro{{else}}atencao{{end}}">{{maiuscula $f.Mensagem}}</p>{{end}}
-{{if and $adm $f.ChaveNova}}<form class="chave" method="post" action="/firewalls/{{$f.ID}}/chave"><p>Chave nova apresentada pelo firewall:<br><code>{{$f.ChaveNova}}</code></p><p>Aceite só se o equipamento foi trocado, restaurado ou mudou de unidade no cluster.</p><input type="hidden" name="chave" value="{{$f.ChaveNova}}"><button>Aceitar chave nova</button></form>{{end}}
+{{if and $adm $f.ChaveNova}}<form class="chave" method="post" action="/firewalls/{{$f.ID}}/chave"><p>Chave nova apresentada pelo firewall:<br><code>{{$f.ChaveNova}}</code></p><p>Aceite só se o equipamento foi trocado, restaurado, mudou de unidade no cluster ou teve o certificado renovado.</p><input type="hidden" name="chave" value="{{$f.ChaveNova}}"><button>Aceitar chave nova</button></form>{{end}}
 {{if and $adm $p.ChaveNova}}<p class="aviso atencao">A chave do proxy {{$p.Nome}} mudou. <a href="/proxies">Conferir em Proxies</a></p>{{end}}
 <dl class="ficha">
-  <div><dt>Endereço</dt><dd class="mono">{{$f.Host}}:{{$f.Porta}}</dd></div>
-  <div><dt>Acesso</dt><dd>{{if $f.Proxy}}via {{$f.Proxy}}{{else}}direto{{end}}</dd></div>
+  <div><dt>Endereço</dt><dd class="mono">{{$f.Host}}:{{if eq $f.Metodo "api"}}{{$f.PortaAPI}}{{else}}{{$f.Porta}}{{end}}</dd></div>
+  <div><dt>Acesso</dt><dd>{{if eq $f.Metodo "api"}}API{{else}}SSH{{end}}, {{if $f.Proxy}}via {{$f.Proxy}}{{else}}direto{{end}}</dd></div>
   <div><dt>Modelo</dt><dd>{{or $f.Modelo "a descobrir"}}</dd></div>
   <div><dt>FortiOS</dt><dd>{{or $f.Versao "a descobrir"}}</dd></div>
   <div><dt>Serial</dt><dd class="mono">{{or $f.Serial "a descobrir"}}</dd></div>
@@ -30,7 +30,7 @@
   <td><input type="radio" name="ate" value="{{$v.ID}}" aria-label="Comparar até {{data $v.Quando}}" {{if eq $i 0}}checked{{end}}></td>
   <td>{{data $v.Quando}}</td>
   <td class="mono"><span class="tmais">+{{$v.Mais}}</span> <span class="tmenos">−{{$v.Menos}}</span></td>
-  <td>{{kb $v.Tamanho}}</td><td>{{$v.Origem}}</td>
+  <td>{{kb $v.Tamanho}}</td><td>{{$v.Origem}}{{if eq $v.Metodo "api"}}, API{{end}}</td>
   <td class="links"><a href="/firewalls/{{$f.ID}}/versoes/{{$v.ID}}">Ver</a>{{if $adm}} <a href="/firewalls/{{$f.ID}}/versoes/{{$v.ID}}/baixar">Baixar</a>{{end}}</td>
 </tr>{{end}}</tbody></table></div>
 {{if gt (len .D.V) 1}}<button class="forte">Comparar versões marcadas</button>{{end}}

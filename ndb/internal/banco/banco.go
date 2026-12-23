@@ -62,12 +62,43 @@ func Abrir(caminho string) (*Banco, error) {
 		db.Close()
 		return nil, fmt.Errorf("banco de dados: %w", err)
 	}
+	if err := migrar(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("atualizando o banco de dados: %w", err)
+	}
 	if _, err := db.Exec(`INSERT OR IGNORE INTO grupos(id,nome) VALUES(1,'Sem grupo')`); err != nil {
 		db.Close()
 		return nil, err
 	}
 	return &Banco{db}, nil
 }
+
+// migrar acrescenta colunas que não existiam em versões anteriores.
+func migrar(db *sql.DB) error {
+	for _, c := range [][3]string{
+		{"firewalls", "metodo", "TEXT NOT NULL DEFAULT 'ssh'"},
+		{"firewalls", "porta_api", "INTEGER NOT NULL DEFAULT 443"},
+		{"firewalls", "token", "TEXT NOT NULL DEFAULT ''"},
+		{"versoes", "metodo", "TEXT NOT NULL DEFAULT 'ssh'"},
+	} {
+		var n int
+		if err := db.QueryRow(`SELECT count(*) FROM pragma_table_info(?) WHERE name=?`, c[0], c[1]).Scan(&n); err != nil {
+			return err
+		}
+		if n == 0 {
+			if _, err := db.Exec("ALTER TABLE " + c[0] + " ADD COLUMN " + c[1] + " " + c[2]); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// Formas de coleta.
+const (
+	SSH = "ssh"
+	API = "api"
+)
 
 // Estados gravados de um firewall.
 const (
@@ -109,6 +140,29 @@ type Firewall struct {
 	Modelo     string
 	Versao     string
 	Serial     string
+	Metodo     string // SSH ou API
+	PortaAPI   int
+	Token      string // cifrado
+}
+
+// Atraso é a idade a partir da qual um backup diário conta como atrasado.
+const Atraso = 26 * time.Hour
+
+func (f Firewall) Atrasado() bool {
+	return f.Ativo && time.Since(time.Unix(f.OkEm, 0)) > Atraso
+}
+
+// Aba separa os firewalls ativos em três grupos que não se repetem.
+func (f Firewall) Aba() string {
+	switch {
+	case !f.Ativo:
+		return ""
+	case f.Status == Falha:
+		return "falhou"
+	case f.Atrasado():
+		return "fazer"
+	}
+	return "concluido"
 }
 
 type Versao struct {
@@ -117,6 +171,7 @@ type Versao struct {
 	Quando, Tamanho int64
 	Mais, Menos     int
 	Origem          string
+	Metodo          string
 }
 
 type Execucao struct {
@@ -135,7 +190,7 @@ func Texto(l []string) string {
 }
 
 const selFw = `SELECT f.id,f.nome,f.host,f.porta,f.grupo_id,g.nome,COALESCE(f.proxy_id,0),COALESCE(p.nome,''),f.usuario,f.senha,f.ativo,
- f.chaves,f.chave_nova,f.status,f.mensagem,f.tentado,f.ok_em,f.duracao,f.modelo,f.versao,f.serial
+ f.chaves,f.chave_nova,f.status,f.mensagem,f.tentado,f.ok_em,f.duracao,f.modelo,f.versao,f.serial,f.metodo,f.porta_api,f.token
  FROM firewalls f JOIN grupos g ON g.id=f.grupo_id LEFT JOIN proxies p ON p.id=f.proxy_id `
 
 func (b *Banco) Firewalls(onde string, args ...any) ([]Firewall, error) {
@@ -149,7 +204,8 @@ func (b *Banco) Firewalls(onde string, args ...any) ([]Firewall, error) {
 		var f Firewall
 		var ch string
 		if err := q.Scan(&f.ID, &f.Nome, &f.Host, &f.Porta, &f.GrupoID, &f.Grupo, &f.ProxyID, &f.Proxy, &f.Usuario, &f.Senha, &f.Ativo,
-			&ch, &f.ChaveNova, &f.Status, &f.Mensagem, &f.Tentado, &f.OkEm, &f.Duracao, &f.Modelo, &f.Versao, &f.Serial); err != nil {
+			&ch, &f.ChaveNova, &f.Status, &f.Mensagem, &f.Tentado, &f.OkEm, &f.Duracao, &f.Modelo, &f.Versao, &f.Serial,
+			&f.Metodo, &f.PortaAPI, &f.Token); err != nil {
 			return nil, err
 		}
 		f.Chaves = lista(ch)
@@ -202,7 +258,7 @@ func (b *Banco) Proxy(id int64) (Proxy, error) {
 }
 
 func (b *Banco) Versoes(fw int64) ([]Versao, error) {
-	q, err := b.Query(`SELECT id,firewall_id,hash,mascara,quando,tamanho,mais,menos,origem FROM versoes WHERE firewall_id=? ORDER BY quando DESC,id DESC`, fw)
+	q, err := b.Query(`SELECT id,firewall_id,hash,mascara,quando,tamanho,mais,menos,origem,metodo FROM versoes WHERE firewall_id=? ORDER BY quando DESC,id DESC`, fw)
 	if err != nil {
 		return nil, err
 	}
@@ -210,7 +266,7 @@ func (b *Banco) Versoes(fw int64) ([]Versao, error) {
 	var r []Versao
 	for q.Next() {
 		var v Versao
-		if err := q.Scan(&v.ID, &v.FirewallID, &v.Hash, &v.Mascara, &v.Quando, &v.Tamanho, &v.Mais, &v.Menos, &v.Origem); err != nil {
+		if err := q.Scan(&v.ID, &v.FirewallID, &v.Hash, &v.Mascara, &v.Quando, &v.Tamanho, &v.Mais, &v.Menos, &v.Origem, &v.Metodo); err != nil {
 			return nil, err
 		}
 		r = append(r, v)
@@ -220,8 +276,8 @@ func (b *Banco) Versoes(fw int64) ([]Versao, error) {
 
 func (b *Banco) UltimaVersao(fw int64) (*Versao, error) {
 	var v Versao
-	err := b.QueryRow(`SELECT id,firewall_id,hash,mascara,quando,tamanho FROM versoes WHERE firewall_id=? ORDER BY quando DESC,id DESC LIMIT 1`, fw).
-		Scan(&v.ID, &v.FirewallID, &v.Hash, &v.Mascara, &v.Quando, &v.Tamanho)
+	err := b.QueryRow(`SELECT id,firewall_id,hash,mascara,quando,tamanho,metodo FROM versoes WHERE firewall_id=? ORDER BY quando DESC,id DESC LIMIT 1`, fw).
+		Scan(&v.ID, &v.FirewallID, &v.Hash, &v.Mascara, &v.Quando, &v.Tamanho, &v.Metodo)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -255,14 +311,20 @@ type Config struct {
 	UltimaAgenda   string
 
 	AlertaModo     string // "" desligado, "problemas" ou "sempre"
-	AlertaURL      string
+	AlertaHora     string
+	UltimoAlerta   string // dia do último resumo programado
+	AlertaURL      string // só a base, sem /send/text
+	AlertaGrupos   []GrupoWA
 	AlertaChave    string // cifrada
 	AlertaDestinos []string
 	AlertaUltimo   string
 }
 
+// GrupoWA é um grupo de WhatsApp da instância.
+type GrupoWA struct{ ID, Nome string }
+
 func (b *Banco) Config() (Config, error) {
-	c := Config{AgendaHora: "02:00", Simultaneos: 12, AjustarConsole: true}
+	c := Config{AlertaHora: "08:30", AgendaHora: "02:00", Simultaneos: 12, AjustarConsole: true}
 	q, err := b.Query(`SELECT chave,valor FROM config`)
 	if err != nil {
 		return c, err
@@ -290,6 +352,12 @@ func (b *Banco) Config() (Config, error) {
 			c.UltimaAgenda = v
 		case "alerta_modo":
 			c.AlertaModo = v
+		case "alerta_hora":
+			c.AlertaHora = v
+		case "ultimo_alerta":
+			c.UltimoAlerta = v
+		case "alerta_grupos":
+			json.Unmarshal([]byte(v), &c.AlertaGrupos)
 		case "alerta_url":
 			c.AlertaURL = v
 		case "alerta_chave":

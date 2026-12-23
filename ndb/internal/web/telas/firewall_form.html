@@ -3,11 +3,32 @@
 <h1>{{if $f.ID}}Editar firewall{{else}}Novo firewall{{end}}</h1>
 <form class="ficha-form" method="post" action="/firewalls/{{if $f.ID}}{{$f.ID}}/editar{{else}}novo{{end}}">
   <label>Nome <input name="nome" value="{{$f.Nome}}" required maxlength="100"></label>
-  <div class="dupla"><label>IP ou nome de host <input class="mono" name="host" value="{{$f.Host}}" required></label>
-  <label class="curto">Porta SSH <input name="porta" type="number" min="1" max="65535" value="{{$f.Porta}}" required></label></div>
+  <label>IP ou nome de host <input class="mono" name="host" value="{{$f.Host}}" required></label>
   <label>Grupo <select name="grupo">{{range .D.G}}<option value="{{.ID}}" {{if eq .ID $f.GrupoID}}selected{{end}}>{{.Nome}}</option>{{end}}</select></label>
-  <label>Acesso <select name="proxy"><option value="0">Direto, sem proxy</option>{{range .D.P}}<option value="{{.ID}}" {{if eq .ID $f.ProxyID}}selected{{end}}>via {{.Nome}}</option>{{end}}</select></label>
-  <fieldset><legend>Credencial</legend>
+  <label>Caminho <select name="proxy"><option value="0">Direto, sem proxy</option>{{range .D.P}}<option value="{{.ID}}" {{if eq .ID $f.ProxyID}}selected{{end}}>via {{.Nome}}</option>{{end}}</select></label>
+  <fieldset><legend>Como coletar</legend>
+    <label class="opcao"><input type="radio" name="metodo" value="ssh" {{if ne $f.Metodo "api"}}checked{{end}}> SSH, com usuário e senha</label>
+    <label class="opcao"><input type="radio" name="metodo" value="api" {{if eq $f.Metodo "api"}}checked{{end}}> API, com token</label>
+    <label class="curto so-ssh">Porta SSH <input name="porta" type="number" min="1" max="65535" value="{{$f.Porta}}"></label>
+    <div class="dupla so-api"><label>Token da API <input name="token" type="password" autocomplete="new-password" {{if $f.Token}}placeholder="Em branco mantém o atual"{{end}}></label>
+    <label class="curto">Porta HTTPS <input name="porta_api" type="number" min="1" max="65535" value="{{$f.PortaAPI}}"></label></div>
+    <details class="so-api"><summary>Comandos para o FortiGate</summary>
+      <p class="nota">Já existe um usuário de API, como o do token-gateway? Use só o primeiro bloco com o nome dele e copie o token que você já tem. Gerar outra chave invalida a atual.</p>
+<pre class="cmd">config system api-user
+    edit "NOME-DO-USUARIO"
+        set accprofile "super_admin"
+        set vdom "root"
+        config trusthost
+            edit 2
+                set ipv4-trusthost IP-DE-ORIGEM 255.255.255.255
+            next
+        end
+    next
+end</pre>
+      <p class="nota">IP de origem é o do servidor de backup ou, com proxy, o do proxy na rede do cliente. Só para usuário novo, gere o token, que aparece uma única vez:</p>
+<pre class="cmd">execute api-user generate-key NOME-DO-USUARIO</pre></details>
+  </fieldset>
+  <fieldset class="so-ssh"><legend>Credencial SSH</legend>
     <label class="opcao"><input type="radio" name="credencial" value="padrao" {{if not $f.Usuario}}checked{{end}}> Padrão, definida em Ajustes</label>
     <label class="opcao"><input type="radio" name="credencial" value="propria" {{if $f.Usuario}}checked{{end}}> Própria deste firewall</label>
     <div class="dupla" id="propria"><label>Usuário <input name="usuario" value="{{$f.Usuario}}" autocomplete="off"></label>

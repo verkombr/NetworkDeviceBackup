@@ -31,7 +31,7 @@ func (s *Servidor) fw(r *http.Request) (banco.Firewall, error) {
 }
 
 var avisos = map[string]string{
-	"teste": "Mensagem de teste enviada.", "salvo": "Alterações salvas.", "excluido": "Excluído.", "fila": "Backup iniciado.", "jafila": "Este firewall já está na fila.",
+	"resumo": "Resumo enviado.", "grupos": "Lista de grupos atualizada. Marque os que devem receber e salve.", "salvo": "Alterações salvas.", "excluido": "Excluído.", "fila": "Backup iniciado.", "jafila": "Este firewall já está na fila.",
 	"todos": "Backup de todos iniciado.", "chave": "Chave aceita. Backup iniciado.", "chavep": "Chave do proxy aceita.",
 }
 
@@ -49,7 +49,6 @@ type linha struct {
 	banco.Firewall
 	Dias  []dia
 	Agora string
-	Mudou bool
 }
 
 func (s *Servidor) painel(w http.ResponseWriter, r *http.Request, u usuario) error {
@@ -96,10 +95,10 @@ func (s *Servidor) painel(w http.ResponseWriter, r *http.Request, u usuario) err
 	}
 	est := s.M.Estados()
 	d := struct {
-		Linhas                                                []linha
-		Total, EmDia, Falhas, Atrasados, Alertas, Mudou, Fila int
-		C                                                     banco.Config
-	}{Total: 0, Fila: len(est)}
+		Linhas                                 []linha
+		Total, Concluidos, Falhas, Fazer, Fila int
+		C                                      banco.Config
+	}{Fila: len(est)}
 	if d.C, err = s.M.B.Config(); err != nil {
 		return err
 	}
@@ -114,23 +113,16 @@ func (s *Servidor) painel(w http.ResponseWriter, r *http.Request, u usuario) err
 			}
 			x.Dias[i] = dia{c, desde.AddDate(0, 0, i).Format("02/01") + ": " + nomes[c]}
 		}
-		x.Mudou = x.Dias[n-1].Classe == "m"
 		if f.Ativo {
 			d.Total++
-			if x.Mudou {
-				d.Mudou++
-			}
-			switch {
-			case f.Status == banco.Falha:
-				d.Falhas++
-			case f.Status == banco.Alerta:
-				d.Alertas++
-			}
-			if atrasado(f) {
-				d.Atrasados++
-			} else {
-				d.EmDia++
-			}
+		}
+		switch f.Aba() {
+		case "falhou":
+			d.Falhas++
+		case "fazer":
+			d.Fazer++
+		case "concluido":
+			d.Concluidos++
 		}
 		d.Linhas = append(d.Linhas, x)
 	}
@@ -422,7 +414,7 @@ func (s *Servidor) formFirewall(w http.ResponseWriter, u usuario, f banco.Firewa
 }
 
 func (s *Servidor) editarFirewall(w http.ResponseWriter, r *http.Request, u usuario) error {
-	f := banco.Firewall{Porta: 22, GrupoID: 1, Ativo: true}
+	f := banco.Firewall{Porta: 22, PortaAPI: 443, Metodo: banco.SSH, GrupoID: 1, Ativo: true}
 	if r.PathValue("id") != "" {
 		var err error
 		if f, err = s.fw(r); err != nil {
@@ -456,7 +448,28 @@ func (s *Servidor) salvarFirewall(w http.ResponseWriter, r *http.Request, u usua
 	}
 	antes := f
 	var erro string
+	f.Metodo = banco.SSH
+	if r.FormValue("metodo") == banco.API {
+		f.Metodo = banco.API
+	}
 	f.Nome, f.Host, f.Porta, erro = campos(r)
+	f.PortaAPI, _ = strconv.Atoi(r.FormValue("porta_api"))
+	if f.Metodo == banco.API && erro == "" && (f.PortaAPI < 1 || f.PortaAPI > 65535) {
+		erro = "A porta vai de 1 a 65535."
+	} else if f.PortaAPI < 1 || f.PortaAPI > 65535 {
+		f.PortaAPI = 443
+	}
+	if x := strings.TrimSpace(r.FormValue("token")); x != "" {
+		f.Token = s.M.C.Cifrar(x)
+	} else if f.Token != "" && (antes.Host != f.Host || antes.PortaAPI != f.PortaAPI || strconv.FormatInt(antes.ProxyID, 10) != r.FormValue("proxy")) {
+		// O token vale como senha de administrador: não vai para outro endereço sem ser digitado de novo.
+		if f.Token = ""; f.Metodo == banco.API && erro == "" {
+			erro = "O endereço mudou. Digite o token de novo para confirmar o envio a ele."
+		}
+	}
+	if f.Metodo == banco.API && f.Token == "" && erro == "" {
+		erro = "Informe o token da API."
+	}
 	f.GrupoID, _ = strconv.ParseInt(r.FormValue("grupo"), 10, 64)
 	f.ProxyID, _ = strconv.ParseInt(r.FormValue("proxy"), 10, 64)
 	f.Ativo = r.FormValue("ativo") == "1"
@@ -479,8 +492,8 @@ func (s *Servidor) salvarFirewall(w http.ResponseWriter, r *http.Request, u usua
 		px = f.ProxyID
 	}
 	if f.ID == 0 {
-		res, err := s.M.B.Exec(`INSERT INTO firewalls(nome,host,porta,grupo_id,proxy_id,usuario,senha,ativo) VALUES(?,?,?,?,?,?,?,?)`,
-			f.Nome, f.Host, f.Porta, f.GrupoID, px, f.Usuario, f.Senha, f.Ativo)
+		res, err := s.M.B.Exec(`INSERT INTO firewalls(nome,host,porta,grupo_id,proxy_id,usuario,senha,ativo,metodo,porta_api,token) VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
+			f.Nome, f.Host, f.Porta, f.GrupoID, px, f.Usuario, f.Senha, f.Ativo, f.Metodo, f.PortaAPI, f.Token)
 		if err != nil {
 			return err
 		}
@@ -490,12 +503,12 @@ func (s *Servidor) salvarFirewall(w http.ResponseWriter, r *http.Request, u usua
 			s.M.Enfileirar(f.ID, "cadastro")
 		}
 	} else {
-		if _, err := s.M.B.Exec(`UPDATE firewalls SET nome=?,host=?,porta=?,grupo_id=?,proxy_id=?,usuario=?,senha=?,ativo=? WHERE id=?`,
-			f.Nome, f.Host, f.Porta, f.GrupoID, px, f.Usuario, f.Senha, f.Ativo, f.ID); err != nil {
+		if _, err := s.M.B.Exec(`UPDATE firewalls SET nome=?,host=?,porta=?,grupo_id=?,proxy_id=?,usuario=?,senha=?,ativo=?,metodo=?,porta_api=?,token=? WHERE id=?`,
+			f.Nome, f.Host, f.Porta, f.GrupoID, px, f.Usuario, f.Senha, f.Ativo, f.Metodo, f.PortaAPI, f.Token, f.ID); err != nil {
 			return err
 		}
 		// Endereço novo pode ser outro equipamento: registra a chave de novo.
-		if antes.Host != f.Host || antes.Porta != f.Porta || antes.ProxyID != f.ProxyID {
+		if antes.Host != f.Host || antes.Porta != f.Porta || antes.PortaAPI != f.PortaAPI || antes.ProxyID != f.ProxyID {
 			s.M.B.Exec(`UPDATE firewalls SET chaves='[]',chave_nova='' WHERE id=?`, f.ID)
 		}
 		s.M.B.Auditar(u.Nome, "Alterou o firewall "+f.Nome)
@@ -750,6 +763,24 @@ func (s *Servidor) telaAjustes(w http.ResponseWriter, u usuario, av, erro string
 		Quando        int64
 		Usuario, Acao string
 	}
+	type grupo struct {
+		banco.GrupoWA
+		Marcado bool
+	}
+	var grupos []grupo
+	avulsos := slices.Clone(c.AlertaDestinos)
+	for _, g := range c.AlertaGrupos {
+		grupos = append(grupos, grupo{g, slices.Contains(c.AlertaDestinos, g.ID)})
+		avulsos = slices.DeleteFunc(avulsos, func(d string) bool { return d == g.ID })
+	}
+	slices.SortStableFunc(grupos, func(a, b grupo) int { // marcados primeiro
+		if a.Marcado == b.Marcado {
+			return 0
+		} else if a.Marcado {
+			return -1
+		}
+		return 1
+	})
 	var usuarios []us
 	var registro []au
 	q, err := s.M.B.Query(`SELECT id,nome,papel FROM usuarios ORDER BY nome`)
@@ -776,7 +807,7 @@ func (s *Servidor) telaAjustes(w http.ResponseWriter, u usuario, av, erro string
 		cod = 422
 	}
 	return s.mostrar(w, cod, "ajustes", pagina{Titulo: "Ajustes", Secao: "ajustes", U: u, Aviso: av, Erro: erro,
-		D: map[string]any{"C": c, "Us": usuarios, "Reg": registro}})
+		D: map[string]any{"C": c, "Us": usuarios, "Reg": registro, "Grupos": grupos, "Avulsos": avulsos}})
 }
 
 func (s *Servidor) ajustes(w http.ResponseWriter, r *http.Request, u usuario) error {
@@ -862,7 +893,7 @@ func numeros(t string) (r []string, erro string) {
 			}
 		}
 		if !reNumero.MatchString(n) {
-			return nil, "Número inválido: " + x + ". Use DDD e número, como 11 90000-0000."
+			return nil, "Número inválido: " + x + ". Use DDD e número, como 11 90000-0000, ou o ID do grupo, que termina em @g.us."
 		}
 		if !slices.Contains(r, n) {
 			r = append(r, n)
@@ -871,44 +902,87 @@ func numeros(t string) (r []string, erro string) {
 	return r, ""
 }
 
+// baseEvolution guarda só o endereço base; os caminhos ficam por conta do ndb.
+func baseEvolution(x string) (string, bool) {
+	x = strings.TrimSpace(x)
+	if x == "" {
+		return "", true
+	}
+	if !strings.Contains(x, "://") {
+		x = "http://" + x
+	}
+	u, err := url.Parse(x)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
+		return "", false
+	}
+	c := strings.TrimRight(u.Path, "/")
+	c = strings.TrimSuffix(c, "/send/text")
+	return u.Scheme + "://" + u.Host + strings.TrimRight(c, "/"), true
+}
+
 func (s *Servidor) salvarAlertas(w http.ResponseWriter, r *http.Request, u usuario) error {
-	modo, end := r.FormValue("modo"), strings.TrimSpace(r.FormValue("url"))
-	destinos, erro := numeros(r.FormValue("destinos"))
+	modo, acao := r.FormValue("modo"), r.FormValue("acao")
+	destinos, erro := numeros(r.FormValue("destinos") + "\n" + strings.Join(r.Form["grupo"], "\n"))
 	c, err := s.M.B.Config()
 	if err != nil {
 		return err
 	}
-	chave := c.AlertaChave
-	if x := strings.TrimSpace(r.FormValue("chave")); x != "" {
-		chave = s.M.C.Cifrar(x)
-	} else if end != c.AlertaURL && chave != "" && erro == "" {
-		erro = "O endereço mudou. Digite a chave de novo para confirmar o envio a ele."
+	base, urlOK := baseEvolution(r.FormValue("url"))
+	hora, errHora := time.Parse("15:04", r.FormValue("hora"))
+	chave, novaChave := c.AlertaChave, strings.TrimSpace(r.FormValue("chave"))
+	if novaChave != "" {
+		chave = s.M.C.Cifrar(novaChave)
 	}
-	testar := r.FormValue("testar") == "1"
-	e, errURL := url.Parse(end)
+	falta := base == "" || chave == ""
 	switch {
 	case erro != "":
+	case !urlOK:
+		erro = "Confira o endereço da Evolution. Exemplo: http://servidor:8080."
+	case novaChave == "" && chave != "" && c.AlertaURL != "" && base != c.AlertaURL:
+		erro = "O endereço mudou. Digite o token de novo para confirmar o envio a ele."
+	case errHora != nil:
+		erro = "Informe o horário como 08:30."
 	case modo != "" && modo != "problemas" && modo != "sempre":
-		erro = "Escolha quando avisar."
-	case end != "" && (errURL != nil || (e.Scheme != "http" && e.Scheme != "https") || e.Host == ""):
-		erro = "O endereço precisa começar com http:// ou https://."
-	case (modo != "" || testar) && (end == "" || chave == "" || len(destinos) == 0):
-		erro = "Para avisar, preencha o endereço, a chave e pelo menos um número."
+		erro = "Escolha quando enviar."
+	case acao == "grupos" && falta:
+		erro = "Para buscar os grupos, preencha o endereço e o token da instância."
+	case acao != "grupos" && (modo != "" || acao == "resumo") && (falta || len(destinos) == 0):
+		erro = "Para enviar, preencha o endereço, o token e pelo menos um grupo ou número."
 	}
 	if erro != "" {
 		return s.telaAjustes(w, u, "", erro)
 	}
-	for k, v := range map[string]string{"alerta_modo": modo, "alerta_url": end, "alerta_chave": chave, "alerta_destinos": banco.Texto(destinos)} {
-		if err := s.M.B.Definir(k, v); err != nil {
+	if acao == "grupos" && len(destinos) == 0 {
+		modo = "" // ainda não há para quem enviar
+	}
+	// Ligar ou mudar para um horário que já passou vale a partir de amanhã.
+	h, agora := hora.Format("15:04"), time.Now()
+	if modo != "" && (c.AlertaModo == "" || c.AlertaHora != h) && agora.Format("15:04") >= h {
+		if err := s.M.B.Definir("ultimo_alerta", agora.Format("2006-01-02")); err != nil {
 			return err
 		}
 	}
-	s.M.B.Auditar(u.Nome, "Alterou os avisos por WhatsApp")
-	if testar {
-		if err := s.M.EnviarWhatsApp("✅ *Backup dos firewalls*\nTeste do ndb: os avisos vão chegar por aqui."); err != nil {
-			return s.telaAjustes(w, u, "", "Ajustes salvos, mas o teste falhou: "+err.Error())
+	for _, x := range [][2]string{{"alerta_hora", h}, {"alerta_url", base}, {"alerta_chave", chave}, {"alerta_destinos", banco.Texto(destinos)}, {"alerta_modo", modo}} {
+		if err := s.M.B.Definir(x[0], x[1]); err != nil {
+			return err
 		}
-		return ir(w, r, "/ajustes?ok=teste")
+	}
+	s.M.B.Auditar(u.Nome, "Alterou o resumo por WhatsApp")
+	switch acao {
+	case "grupos":
+		n, err := s.M.BuscarGrupos()
+		if err != nil {
+			return s.telaAjustes(w, u, "", "Não foi possível buscar os grupos: "+err.Error())
+		}
+		if n == 0 {
+			return s.telaAjustes(w, u, "", "O número dessa instância não participa de nenhum grupo.")
+		}
+		return ir(w, r, "/ajustes?ok=grupos#avisos")
+	case "resumo":
+		if err := s.M.EnviarResumo(agora, false); err != nil {
+			return s.telaAjustes(w, u, "", "Ajustes salvos, mas o envio falhou: "+err.Error())
+		}
+		return ir(w, r, "/ajustes?ok=resumo")
 	}
 	return ir(w, r, "/ajustes?ok=salvo")
 }

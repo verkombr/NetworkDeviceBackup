@@ -29,18 +29,27 @@ type Destino struct {
 func (d Destino) endereco() string { return net.JoinHostPort(d.Host, strconv.Itoa(d.Porta)) }
 
 // ErroLogin não deve ser repetido: insistir bloqueia o usuário no equipamento.
-type ErroLogin struct{ Onde string }
+type ErroLogin struct{ Onde, Motivo string }
 
-func (e *ErroLogin) Error() string { return "Usuário ou senha recusados em " + e.Onde }
+func (e *ErroLogin) Error() string {
+	if e.Motivo != "" {
+		return e.Motivo
+	}
+	return "Usuário ou senha recusados em " + e.Onde
+}
 
 // ErroChave indica que a identidade SSH mudou desde o último backup.
 type ErroChave struct {
 	Proxy  bool
+	TLS    bool // certificado da API, e não chave SSH
 	Onde   string
 	Digest string
 }
 
 func (e *ErroChave) Error() string {
+	if e.TLS {
+		return "O certificado HTTPS de " + e.Onde + " mudou; confirme se ele foi renovado ou se o equipamento foi trocado antes de aceitar"
+	}
 	return "A chave SSH de " + e.Onde + " mudou; confirme se o equipamento foi trocado antes de aceitar"
 }
 
@@ -122,7 +131,7 @@ func abrir(ctx context.Context, con net.Conn, d Destino, proxy bool, limite time
 			<-expirou
 			return nil, vista, fmt.Errorf("%s não concluiu o login em %s", d.Nome, limite)
 		case strings.Contains(err.Error(), "unable to authenticate"):
-			return nil, vista, &ErroLogin{d.Nome}
+			return nil, vista, &ErroLogin{Onde: d.Nome}
 		}
 		return nil, vista, fmt.Errorf("login em %s: %w", d.Nome, err)
 	}
@@ -141,20 +150,20 @@ func LimitesPadrao() Limites {
 	return Limites{Conectar: 30 * time.Second, Login: 120 * time.Second, Silencio: 120 * time.Second, Total: 20 * time.Minute}
 }
 
-// conectar devolve o cliente do firewall e uma função que fecha tudo o que foi aberto.
-func conectar(ctx context.Context, fw Destino, px *Destino, l Limites, r *Resultado) (*ssh.Client, func(), error) {
+// discador abre conexões TCP até o firewall, direto ou por dentro do proxy.
+type discador func(ctx context.Context, endereco string) (net.Conn, error)
+
+// rota prepara o caminho até o firewall e devolve a função que o fecha.
+func rota(ctx context.Context, px *Destino, l Limites, r *Resultado) (discador, func(), error) {
 	disc := net.Dialer{Timeout: l.Conectar}
 	if px == nil {
-		con, err := disc.DialContext(ctx, "tcp", fw.endereco())
-		if err != nil {
-			return nil, nil, fmt.Errorf("conexão com %s: %w", fw.Nome, err)
-		}
-		c, vista, err := abrir(ctx, con, fw, false, l.Login)
-		if err != nil {
-			return nil, nil, err
-		}
-		r.ChaveFirewall = vista
-		return c, func() { c.Close() }, nil
+		return func(ctx context.Context, e string) (net.Conn, error) {
+			c, err := disc.DialContext(ctx, "tcp", e)
+			if err != nil {
+				return nil, fmt.Errorf("sem conexão com o firewall: %w", err)
+			}
+			return c, nil
+		}, func() {}, nil
 	}
 	con, err := disc.DialContext(ctx, "tcp", px.endereco())
 	if err != nil {
@@ -178,19 +187,33 @@ func conectar(ctx context.Context, fw Destino, px *Destino, l Limites, r *Result
 			}
 		}
 	}()
-	fechaProxy := func() { close(fim); pc.Close() }
-	cd, cancela := context.WithTimeout(ctx, l.Conectar)
-	tun, err := pc.DialContext(cd, "tcp", fw.endereco())
-	cancela()
+	return func(ctx context.Context, e string) (net.Conn, error) {
+		cd, cancela := context.WithTimeout(ctx, l.Conectar)
+		defer cancela()
+		c, err := pc.DialContext(cd, "tcp", e)
+		if err != nil {
+			return nil, fmt.Errorf("o proxy %s não alcançou %s: %w", px.Nome, e, err)
+		}
+		return c, nil
+	}, func() { close(fim); pc.Close() }, nil
+}
+
+// conectar devolve o cliente SSH do firewall e uma função que fecha tudo o que foi aberto.
+func conectar(ctx context.Context, fw Destino, px *Destino, l Limites, r *Resultado) (*ssh.Client, func(), error) {
+	discar, fechar, err := rota(ctx, px, l, r)
 	if err != nil {
-		fechaProxy()
-		return nil, nil, fmt.Errorf("o proxy %s não alcançou %s: %w", px.Nome, fw.endereco(), err)
+		return nil, nil, err
 	}
-	c, vista, err := abrir(ctx, tun, fw, false, l.Login)
+	con, err := discar(ctx, fw.endereco())
 	if err != nil {
-		fechaProxy()
+		fechar()
+		return nil, nil, err
+	}
+	c, vista, err := abrir(ctx, con, fw, false, l.Login)
+	if err != nil {
+		fechar()
 		return nil, nil, err
 	}
 	r.ChaveFirewall = vista
-	return c, func() { c.Close(); fechaProxy() }, nil
+	return c, func() { c.Close(); fechar() }, nil
 }

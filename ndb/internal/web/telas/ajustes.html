@@ -16,17 +16,22 @@
   <label>Senha <input name="senha" type="password" autocomplete="new-password" {{if $c.Senha}}placeholder="Em branco mantém a atual"{{else}}required{{end}}></label>
   <button class="forte">Salvar credencial</button>
 </form></section>
-<section><h2>Avisos por WhatsApp</h2>
+<section id="avisos"><h2>Resumo por WhatsApp</h2>
 <form class="ficha-form" method="post" action="/ajustes/alertas">
-  <label>Depois da rotina diária <select name="modo">
-    <option value="">Não avisar</option>
-    <option value="problemas" {{if eq $c.AlertaModo "problemas"}}selected{{end}}>Avisar só se houver problema</option>
-    <option value="sempre" {{if eq $c.AlertaModo "sempre"}}selected{{end}}>Mandar o resumo sempre</option></select></label>
-  <label>Endereço de envio da Evolution <input class="mono" name="url" type="url" value="{{$c.AlertaURL}}" placeholder="http://servidor:8080/send/text"></label>
-  <label>Chave da instância <input name="chave" type="password" autocomplete="new-password" {{if $c.AlertaChave}}placeholder="Em branco mantém a atual"{{end}}></label>
-  <label>Números, um por linha <textarea name="destinos" rows="3" placeholder="11 90000-0000">{{linhas $c.AlertaDestinos}}</textarea></label>
+  <div class="dupla"><label>Enviar <select name="modo">
+    <option value="">Não enviar</option>
+    <option value="sempre" {{if eq $c.AlertaModo "sempre"}}selected{{end}}>Todo dia</option>
+    <option value="problemas" {{if eq $c.AlertaModo "problemas"}}selected{{end}}>Só se houver problema</option></select></label>
+  <label class="curto">Horário <input name="hora" type="time" value="{{$c.AlertaHora}}" required></label></div>
+  <label>Endereço da Evolution Go <input class="mono" name="url" value="{{$c.AlertaURL}}" placeholder="http://servidor:8080"></label>
+  <label>Token da instância <input name="chave" type="password" autocomplete="new-password" {{if $c.AlertaChave}}placeholder="Em branco mantém o atual"{{end}}></label>
+  <fieldset><legend>Grupos</legend>
+    {{if .D.Grupos}}<div class="grupos-wa">{{range .D.Grupos}}<label class="opcao"><input type="checkbox" name="grupo" value="{{.ID}}" {{if .Marcado}}checked{{end}}> {{.Nome}}</label>{{end}}</div>{{else}}<p class="nota">Preencha o endereço e o token e busque os grupos de que esse número participa.</p>{{end}}
+    <div><button name="acao" value="grupos">Buscar grupos</button></div>
+  </fieldset>
+  <label>Outros números ou IDs de grupo, um por linha <textarea name="destinos" rows="2" placeholder="11 90000-0000">{{linhas .D.Avulsos}}</textarea></label>
   {{if $c.AlertaUltimo}}<p class="nota">{{$c.AlertaUltimo}}</p>{{end}}
-  <div class="acoes"><button class="forte">Salvar avisos</button><button name="testar" value="1">Salvar e testar</button></div>
+  <div class="acoes"><button class="forte">Salvar</button><button name="acao" value="resumo">Salvar e enviar resumo agora</button></div>
 </form></section>
 <section><h2>Usuários</h2>
 <table class="lista"><tbody>{{range .D.Us}}<tr><td>{{.Nome}}</td><td>{{if eq .Papel "admin"}}Administrador{{else}}Só leitura{{end}}</td><td>{{if ne .ID $eu}}<form method="post" action="/ajustes/usuarios/{{.ID}}/excluir" data-confirma="Excluir o usuário {{.Nome}}?"><button class="mini">Excluir</button></form>{{else}}você{{end}}</td></tr>{{end}}</tbody></table>

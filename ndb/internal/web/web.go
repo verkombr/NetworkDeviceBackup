@@ -34,8 +34,6 @@ var arquivos embed.FS
 
 const (
 	validadeSessao = 12 * time.Hour
-	// Um backup diário com mais de 26 h conta como atrasado.
-	Atraso = 26 * time.Hour
 )
 
 type Servidor struct {
@@ -380,13 +378,10 @@ func (s *Servidor) info(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(res)
 }
 
-func atrasado(f banco.Firewall) bool {
-	return f.Ativo && time.Since(time.Unix(f.OkEm, 0)) > Atraso
-}
+func atrasado(f banco.Firewall) bool { return f.Atrasado() }
 
 var funcoes = template.FuncMap{
-	"atrasou": atrasado,
-	"linhas":  func(l []string) string { return strings.Join(l, "\n") },
+	"linhas": func(l []string) string { return strings.Join(l, "\n") },
 	"maiuscula": func(s string) string {
 		r := []rune(s)
 		if len(r) > 0 {

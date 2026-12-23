@@ -46,6 +46,10 @@ do FortiGate, e coletas simultâneas no mesmo equipamento podem se atrapalhar.
 - **Coleta:** SSH em Go, com os mesmos métodos de troca de chaves e o mesmo comando
   (`show full-configuration`) da v1. Não há esperas fixas: cada passo segue assim que
   o prompt aparece.
+- **API:** cada firewall pode usar a API em vez do SSH, com um token do perfil
+  `super_admin`, direto ou por proxy. O certificado HTTPS é registrado no primeiro contato
+  e conferido antes de o token ser enviado. Não há troca automática para SSH: os formatos
+  são diferentes e isso criaria mudanças falsas no histórico.
 - **Paralelismo:** 12 ao mesmo tempo, no máximo 3 por proxy. Os dois são ajustáveis.
 - **Paginação:** muda o console para `standard` e restaura no fim. Dá para desligar em
   *Ajustes*; aí o ndb só lê e avança página por página.
@@ -77,12 +81,13 @@ backup, duração, tamanho, versões guardadas, modelo, FortiOS e mensagem.
 formato da v1, com três acréscimos: status `Warning`, `stale` (sem backup bom há mais
 de 26 h) e `age_seconds`. `GET /saude` responde `ok`, sem token.
 
-### Avisos por WhatsApp
+### Resumo por WhatsApp
 
-Em *Ajustes → Avisos por WhatsApp*, informe o endereço de envio da Evolution
-(`http://servidor:8080/send/text`), a chave da instância e os números. Quando a rotina
-diária termina, o ndb manda um resumo, sempre ou só se houver falha. Backup manual não avisa.
-Se o próprio ndb estiver parado, nenhum aviso sai: monitore `/saude` no Zabbix.
+Em *Ajustes → Resumo por WhatsApp*, informe o endereço base da Evolution Go
+(`http://servidor:8080`) e o token da instância, clique em *Buscar grupos*, marque os que
+devem receber e escolha o horário (padrão 08:30). O resumo mostra a situação de todos os
+firewalls naquele momento. *Enviar resumo agora* manda na hora.
+Se o próprio ndb estiver parado, nada é enviado: monitore `/saude` no Zabbix.
 
 ## Guardar cópia do próprio ndb
 

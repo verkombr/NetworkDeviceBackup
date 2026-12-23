@@ -71,23 +71,17 @@ func (m *Motor) Enfileirar(id int64, origem string) bool {
 }
 
 func (m *Motor) EnfileirarTodos(origem string) (int, error) {
-	n, _, err := m.enfileirarAtivos(origem)
-	return n, err
-}
-
-// enfileirarAtivos devolve quantos entraram na fila agora e todos os que estão ativos.
-func (m *Motor) enfileirarAtivos(origem string) (n int, ids []int64, err error) {
 	l, err := m.B.Firewalls(`WHERE f.ativo=1`)
 	if err != nil {
-		return 0, nil, err
+		return 0, err
 	}
+	n := 0
 	for _, f := range l {
 		if m.Enfileirar(f.ID, origem) {
 			n++
 		}
-		ids = append(ids, f.ID)
 	}
-	return n, ids, nil
+	return n, nil
 }
 
 // Encerrar descarta a fila e espera os backups em andamento, até o prazo.
@@ -184,7 +178,8 @@ func (m *Motor) registrar(fw banco.Firewall, status, msg string, r fortigate.Res
 func (m *Motor) executar(fw banco.Firewall, px *banco.Proxy, cfg banco.Config, origem string) (string, string, fortigate.Resultado) {
 	var r fortigate.Resultado
 	falha := func(err error) (string, string, fortigate.Resultado) { return banco.Falha, err.Error(), r }
-	d := fortigate.Destino{Nome: fw.Nome, Host: fw.Host, Porta: fw.Porta, Usuario: cfg.Usuario, Chaves: fw.Chaves}
+	api := fw.Metodo == banco.API
+	d := fortigate.Destino{Nome: fw.Nome, Host: fw.Host, Porta: fw.Porta, Usuario: cfg.Usuario, Chaves: chavesDe(fw.Chaves, api)}
 	if fw.Usuario != "" {
 		d.Usuario = fw.Usuario
 	}
@@ -192,11 +187,17 @@ func (m *Motor) executar(fw banco.Firewall, px *banco.Proxy, cfg banco.Config, o
 	if fw.Senha != "" {
 		senha = fw.Senha
 	}
+	if api {
+		d.Porta, d.Usuario, senha = fw.PortaAPI, "", fw.Token
+	}
 	var err error
 	if d.Senha, err = m.C.Decifrar(senha); err != nil {
 		return falha(err)
 	}
-	if d.Usuario == "" || d.Senha == "" {
+	if api && d.Senha == "" {
+		return falha(errors.New("falta o token da API: edite este firewall"))
+	}
+	if !api && (d.Usuario == "" || d.Senha == "") {
 		return falha(errors.New("falta usuário ou senha: defina a credencial padrão em Ajustes ou uma própria neste firewall"))
 	}
 	var pd *fortigate.Destino
@@ -207,7 +208,11 @@ func (m *Motor) executar(fw banco.Firewall, px *banco.Proxy, cfg banco.Config, o
 		}
 	}
 	for i := 0; ; i++ {
-		r, err = fortigate.Coletar(m.ctx, d, pd, m.Limites, cfg.AjustarConsole)
+		if api {
+			r, err = fortigate.ColetarAPI(m.ctx, d, pd, m.Limites)
+		} else {
+			r, err = fortigate.Coletar(m.ctx, d, pd, m.Limites, cfg.AjustarConsole)
+		}
 		m.aprender(fw, px, r)
 		if err == nil {
 			break
@@ -232,17 +237,27 @@ func (m *Motor) executar(fw banco.Firewall, px *banco.Proxy, cfg banco.Config, o
 			return falha(m.ctx.Err())
 		}
 	}
-	status, msg, err := m.Guardar(fw.ID, r.Config, origem)
+	status, msg, err := m.Guardar(fw.ID, r.Config, origem, fw.Metodo)
 	if err != nil {
 		return falha(err)
 	}
 	return status, msg, r
 }
 
-// aprender registra a chave SSH do primeiro contato bem-sucedido.
+// chavesDe separa os certificados da API das chaves SSH.
+func chavesDe(l []string, api bool) (r []string) {
+	for _, c := range l {
+		if strings.HasPrefix(c, fortigate.PrefixoTLS) == api {
+			r = append(r, c)
+		}
+	}
+	return
+}
+
+// aprender registra a chave SSH ou o certificado do primeiro contato bem-sucedido.
 func (m *Motor) aprender(fw banco.Firewall, px *banco.Proxy, r fortigate.Resultado) {
-	if len(fw.Chaves) == 0 && r.ChaveFirewall != "" {
-		m.B.Exec(`UPDATE firewalls SET chaves=? WHERE id=? AND chaves='[]'`, banco.Texto([]string{r.ChaveFirewall}), fw.ID)
+	if r.ChaveFirewall != "" && len(chavesDe(fw.Chaves, fw.Metodo == banco.API)) == 0 {
+		m.B.Exec(`UPDATE firewalls SET chaves=? WHERE id=? AND chaves=?`, banco.Texto(append(slices.Clone(fw.Chaves), r.ChaveFirewall)), fw.ID, banco.Texto(fw.Chaves))
 	}
 	if px != nil && r.ChaveProxy != "" {
 		if len(px.Chaves) == 0 {
@@ -259,7 +274,7 @@ func Resumo(mascarado string) string {
 }
 
 // Guardar cria uma versão se a configuração mudou de verdade.
-func (m *Motor) Guardar(id int64, config, origem string) (status, msg string, err error) {
+func (m *Motor) Guardar(id int64, config, origem, metodo string) (status, msg string, err error) {
 	masc := fortigate.Mascarar(config)
 	res := Resumo(masc)
 	ult, err := m.B.UltimaVersao(id)
@@ -271,7 +286,14 @@ func (m *Motor) Guardar(id int64, config, origem string) (status, msg string, er
 	}
 	status, msg = banco.OK, "Primeira versão"
 	mais, menos := strings.Count(masc, "\n"), 0
-	if ult != nil {
+	if ult != nil && ult.Metodo != metodo {
+		// O arquivo da API e a saída do SSH têm formatos diferentes: comparar não diria nada.
+		msg = "Primeira versão pela API"
+		if metodo != banco.API {
+			msg = "Primeira versão de volta ao SSH"
+		}
+		mais, menos = 0, 0
+	} else if ult != nil {
 		ant, err := m.V.Ler(id, ult.Hash)
 		if err != nil {
 			return "", "", err
@@ -290,8 +312,8 @@ func (m *Motor) Guardar(id int64, config, origem string) (status, msg string, er
 	if err != nil {
 		return "", "", err
 	}
-	_, err = m.B.Exec(`INSERT INTO versoes(firewall_id,hash,mascara,quando,tamanho,mais,menos,origem) VALUES(?,?,?,?,?,?,?,?)`,
-		id, h, res, agora.Unix(), len(config), mais, menos, origem)
+	_, err = m.B.Exec(`INSERT INTO versoes(firewall_id,hash,mascara,quando,tamanho,mais,menos,origem,metodo) VALUES(?,?,?,?,?,?,?,?,?)`,
+		id, h, res, agora.Unix(), len(config), mais, menos, origem, metodo)
 	return status, msg, err
 }
 
@@ -302,6 +324,7 @@ func (m *Motor) Agenda() {
 	defer t.Stop()
 	for {
 		m.verificarAgenda(time.Now())
+		m.verificarResumo(time.Now())
 		select {
 		case <-t.C:
 		case <-m.ctx.Done():
@@ -324,14 +347,8 @@ func (m *Motor) verificarAgenda(agora time.Time) bool {
 		slog.Error("agenda", "erro", err)
 		return false
 	}
-	n, ids, err := m.enfileirarAtivos("agendado")
+	n, err := m.EnfileirarTodos("agendado")
 	slog.Info("backup diário iniciado", "firewalls", n, "erro", err)
-	m.mu.Lock()
-	if !m.fechado && len(ids) > 0 {
-		m.wg.Add(1)
-		go m.resumirRotina(ids, time.Now())
-	}
-	m.mu.Unlock()
 	m.B.Exec(`DELETE FROM execucoes WHERE quando<?`, agora.AddDate(0, 0, -180).Unix())
 	m.B.Exec(`DELETE FROM sessoes WHERE expira<?`, agora.Unix())
 	return true

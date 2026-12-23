@@ -47,7 +47,7 @@ func montar(t *testing.T) (*httptest.Server, *banco.Banco) {
 	b.Exec(`INSERT INTO proxies(id,nome,host,usuario,senha) VALUES(1,'px','127.0.0.1','u',?)`, c.Cifrar("SENHA-PROXY"))
 	b.Exec(`INSERT INTO firewalls(id,nome,host,porta,grupo_id,proxy_id,usuario,senha,ativo) VALUES(1,'fw<b>','127.0.0.1',1,1,1,'eu',?,0)`, c.Cifrar("SENHA-PROPRIA"))
 	for _, x := range []string{cfgA, strings.Replace(cfgA, `"A"`, `"B"`, 1)} {
-		if _, _, err := m.Guardar(1, x, "teste"); err != nil {
+		if _, _, err := m.Guardar(1, x, "teste", "ssh"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -177,7 +177,7 @@ func TestLeituraNaoVeSNMP(t *testing.T) {
 	s, _ := montar(t)
 	c := "config system global\nend\nconfig system snmp community\n    edit 1\n        set name \"COMUNIDADE\"\n        config hosts\n            edit 1\n                set ip 10.9.9.9\n            next\n        end\n    next\nend\nconfig firewall policy\n    edit 1\n        set name \"regra\"\n    next\nend\n"
 	m := servidorDe[s.URL].M
-	if _, _, err := m.Guardar(1, c, "teste"); err != nil {
+	if _, _, err := m.Guardar(1, c, "teste", "ssh"); err != nil {
 		t.Fatal(err)
 	}
 	for u, quer := range map[string]bool{"adm": true, "ler": false} {
@@ -204,6 +204,36 @@ func TestRedes(t *testing.T) {
 	}
 	if _, err := Redes("192.0.2.0/99"); err == nil {
 		t.Error("aceitou rede inválida")
+	}
+}
+
+func TestFirewallPelaAPI(t *testing.T) {
+	s, b := montar(t)
+	c := entrar(t, s, "adm")
+	post := func(p string, v url.Values) int { r, _ := c.PostForm(s.URL+p, v); return r.StatusCode }
+	fw := url.Values{"nome": {"api"}, "host": {"127.0.0.1"}, "porta": {"22"}, "porta_api": {"1"}, "grupo": {"1"}, "proxy": {"0"}, "metodo": {"api"}}
+	if n := post("/firewalls/novo", fw); n != 422 {
+		t.Error("aceitou API sem token", n)
+	}
+	fw.Set("token", "TOKEN-SECRETO")
+	if n := post("/firewalls/novo", fw); n != 303 {
+		t.Fatal("cadastro", n)
+	}
+	f, _ := b.Firewall(2)
+	if f.Metodo != "api" || f.PortaAPI != 1 || f.Token == "" || strings.Contains(f.Token, "SECRETO") {
+		t.Errorf("gravou %+v", f)
+	}
+	if _, x := pegar(t, c, s.URL+"/firewalls/2/editar"); strings.Contains(x, "TOKEN-SECRETO") {
+		t.Error("o token aparece na tela")
+	}
+	fw.Del("token")
+	fw.Set("nome", "api2")
+	if n := post("/firewalls/2/editar", fw); n != 303 {
+		t.Error("deveria manter o token", n)
+	}
+	fw.Set("host", "192.0.2.99")
+	if n := post("/firewalls/2/editar", fw); n != 422 {
+		t.Error("mandaria o token guardado a outro endereço", n)
 	}
 }
 
@@ -261,7 +291,7 @@ func TestFormularios(t *testing.T) {
 	if n := post("/ajustes/usuarios/1/excluir", nil); n != 422 {
 		t.Error("excluiu a si mesmo", n)
 	}
-	al := url.Values{"modo": {"sempre"}, "url": {"http://127.0.0.1:1/x"}, "destinos": {"(11) 90000-0000\n551133334444"}}
+	al := url.Values{"modo": {"sempre"}, "hora": {"08:30"}, "url": {"127.0.0.1:1/send/text/"}, "destinos": {"(11) 90000-0000\n551133334444"}}
 	if n := post("/ajustes/alertas", al); n != 422 {
 		t.Error("ligou aviso sem chave", n)
 	}
@@ -271,6 +301,9 @@ func TestFormularios(t *testing.T) {
 	}
 	if k, _ := b.Config(); strings.Join(k.AlertaDestinos, " ") != "5511900000000 551133334444" {
 		t.Error("números", k.AlertaDestinos)
+	}
+	if k, _ := b.Config(); k.AlertaURL != "http://127.0.0.1:1" {
+		t.Error("endereço base", k.AlertaURL)
 	}
 	if _, x := pegar(t, c, s.URL+"/ajustes"); strings.Contains(x, "SEGREDO-EVO") {
 		t.Error("a chave aparece na tela")

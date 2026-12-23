@@ -4,15 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>{{.Titulo}} | ndb</title>
+<title>{{.Titulo}} | Verkom Backup</title>
 <link rel="icon" href="/static/icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/static/icone-180.png">
 <link rel="stylesheet" href="/static/estilo.css">
 <script src="/static/app.js" defer></script>
 </head>
 <body>
 {{if .U.ID}}
 <header class="topo">
-  <a class="marca" href="/"><img src="/static/icone.svg" alt="" width="26" height="26">ndb</a>
+  <a class="marca" href="/"><img src="/static/icone.svg" alt="Verkom" width="47" height="26">Backup</a>
   <nav aria-label="Principal">
     <a href="/" {{if eq .Secao "painel"}}aria-current="page"{{end}}>Firewalls</a>
     <a href="/buscar" {{if eq .Secao "buscar"}}aria-current="page"{{end}}>Buscar</a>

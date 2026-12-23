@@ -1,6 +1,6 @@
 {{define "corpo"}}{{$adm := .U.Admin}}{{with .D}}
 <div class="cabeca">
-  <h1>{{if eq .Total 0}}Nenhum firewall ativo{{else if eq .EmDia .Total}}Todos os {{.Total}} firewalls com backup em dia{{else}}{{.EmDia}} de {{.Total}} firewalls com backup em dia{{end}}</h1>
+  <h1>{{if eq .Total 0}}Nenhum firewall ativo{{else if eq .Concluidos .Total}}Todos os {{.Total}} backups concluídos{{else}}{{.Concluidos}} de {{.Total}} backups concluídos{{end}}</h1>
   {{if $adm}}<div class="acoes">
     <a class="botao" href="/firewalls/novo">Novo firewall</a>
     {{if .Total}}<form method="post" action="/backup-todos" data-confirma="Fazer backup dos {{.Total}} firewalls agora?"><button class="forte">Fazer backup de todos</button></form>{{end}}
@@ -13,18 +13,17 @@
   <label class="campo-busca"><span class="oculto">Filtrar por nome, grupo, IP, proxy, modelo ou serial</span><input id="filtro" type="search" placeholder="Filtrar por nome, grupo, IP, proxy, modelo ou serial"></label>
   <div class="abas" role="group" aria-label="Situação">
     <button type="button" data-f="" aria-pressed="true">Todos <b>{{len .Linhas}}</b></button>
-    <button type="button" data-f="falha" aria-pressed="false">Falharam <b>{{.Falhas}}</b></button>
-    <button type="button" data-f="atrasado" aria-pressed="false">Atrasados <b>{{.Atrasados}}</b></button>
-    {{if .Alertas}}<button type="button" data-f="alerta" aria-pressed="false">Conferir <b>{{.Alertas}}</b></button>{{end}}
-    <button type="button" data-f="mudou" aria-pressed="false">Mudaram hoje <b>{{.Mudou}}</b></button>
+    <button type="button" data-f="falhou" aria-pressed="false">Falharam <b>{{.Falhas}}</b></button>
+    <button type="button" data-f="fazer" aria-pressed="false" title="Nunca tiveram backup ou o último tem mais de 26 horas">A fazer <b>{{.Fazer}}</b></button>
+    <button type="button" data-f="concluido" aria-pressed="false">Concluídos <b>{{.Concluidos}}</b></button>
   </div>
 </div>
 <div class="rola"><table class="lista" id="lista">
 <thead><tr><th>Firewall</th><th>Endereço</th><th>Últimos 30 dias <span class="legenda"><i class="o"></i>igual <i class="m"></i>mudou <i class="f"></i>falhou</span></th><th>Último backup</th><th>Situação</th>{{if $adm}}<th><span class="oculto">Ações</span></th>{{end}}</tr></thead>
 {{$g := ""}}{{range $i, $l := .Linhas}}{{if ne $l.Grupo $g}}{{if $i}}</tbody>{{end}}<tbody><tr class="grupo"><th colspan="{{if $adm}}6{{else}}5{{end}}" scope="rowgroup">{{$l.Grupo}}</th></tr>{{$g = $l.Grupo}}{{end}}
-<tr class="fw" data-id="{{.ID}}" data-t="{{.Nome}} {{.Grupo}} {{.Host}} {{.Proxy}} {{.Modelo}} {{.Serial}}" data-s="{{situacao .Firewall}} {{if atrasou .Firewall}}atrasado{{end}} {{if .Mudou}}mudou{{end}}">
+<tr class="fw" data-id="{{.ID}}" data-t="{{.Nome}} {{.Grupo}} {{.Host}} {{.Proxy}} {{.Modelo}} {{.Serial}}" data-s="{{.Aba}}">
   <td><a class="nome" href="/firewalls/{{.ID}}">{{.Nome}}</a>{{if .Modelo}}<small>{{.Modelo}} {{printf "%.6s" .Versao}}</small>{{end}}</td>
-  <td><span class="mono">{{.Host}}{{if ne .Porta 22}}:{{.Porta}}{{end}}</span><small>{{if .Proxy}}via {{.Proxy}}{{else}}direto{{end}}</small></td>
+  <td><span class="mono">{{.Host}}{{if eq .Metodo "api"}}:{{.PortaAPI}}{{else if ne .Porta 22}}:{{.Porta}}{{end}}</span><small>{{if eq .Metodo "api"}}API{{else}}SSH{{end}} {{if .Proxy}}via {{.Proxy}}{{else}}direto{{end}}</small></td>
   <td><div class="regua" role="img" aria-label="Resultado dos últimos 30 dias">{{range .Dias}}<i class="{{.Classe}}" title="{{.Dica}}"></i>{{end}}</div></td>
   <td title="{{data .OkEm}}">{{ha .OkEm}}</td>
   <td class="cel-sit">{{if .Agora}}{{template "situacao" .Agora}}{{else}}{{template "situacao" (situacao .Firewall)}}{{end}}{{if or (eq .Status "falha") (eq .Status "alerta")}}<small>{{maiuscula .Mensagem}}</small>{{end}}</td>
